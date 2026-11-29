@@ -3693,14 +3693,7 @@ to replace that class with ~s" name old-class new-class)
 
 (defmethod class-prototype ((class structure-class))
   (or (%class.prototype class)
-      (setf (%class.prototype class)
-            (let* ((sd (gethash (class-name class) %defstructs%))
-                   (slots (class-slots class))
-                   (proto (allocate-typed-vector :struct (1+ (length slots)))))
-              (setf (uvref proto 0) (sd-superclasses sd))
-              (dolist (slot slots proto)
-                (setf (slot-value-using-class class proto slot)
-                      (funcall (slot-definition-initfunction slot))))))))
+      (setf (%class.prototype class) (allocate-instance class))))
 
 
 (defmethod remove-method ((generic-function standard-generic-function)

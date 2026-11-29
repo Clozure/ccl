@@ -1308,6 +1308,7 @@ governs whether DEFCLASS makes that distinction or not.")
              ;;instance access...
              (setf (%class.cpl class) nil)))
     (obsolete class)
+    (setf (%class.prototype class) nil) ;class-prototype will make a new one
     (when direct-superclasses-p
       (let* ((old-supers (%class-direct-superclasses class))
              (new-supers direct-superclasses))
