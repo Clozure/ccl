@@ -642,15 +642,22 @@
 ;;; not present in the current environment (and which does -not- generally
 ;;; contain whatever randomness is floating around at the point of
 ;;; application.)
-(defun nx1-destructure (context lambda-list bindform cdr-p &whole-allowed-p forms &optional (body-env *nx-lexical-environment*) inline-token)
+(defun nx1-destructure (context lambda-list bindform cdr-p
+                        &whole-allowed-p forms
+                        &key (body-env *nx-lexical-environment*) inline-token)
   (declare (ignore cdr-p))
   (let* ((old-env body-env)
          (*nx-bound-vars* *nx-bound-vars*)
-         (bindform (nx1-form :value bindform)))
+         (bindform (nx1-form :value bindform))
+         (new-inline-expansions (if inline-token
+                                    (cons inline-token *nx-inline-expansions*)
+                                    *nx-inline-expansions*)))
     (if (not (verify-lambda-list lambda-list t &whole-allowed-p))
       (nx-error "Invalid lambda-list ~s" lambda-list)
       (let* ((*nx-lexical-environment* body-env)
-             (*nx-bound-vars* *nx-bound-vars*))
+             (*nx-bound-vars* *nx-bound-vars*)
+             ;; The destructuring and the body are part of the expansion.
+             (*nx-inline-expansions* new-inline-expansions))
         (with-nx-declarations (pending)
           (multiple-value-bind (body decls) (parse-body forms body-env t)
           (let* ((temp-name (gensym))
@@ -662,14 +669,11 @@
             (let* ((acode (make-acode (%nx1-operator let*)
                                       (list temp-var)
                                       (list bindform)
-                                      (let ((*nx-inline-expansions* (if inline-token
-                                                                        (cons inline-token *nx-inline-expansions*)
-                                                                        *nx-inline-expansions*)))
-                                        (nx1-env-body context
-                                                      `((destructuring-bind ,lambda-list ,temp-name
-                                                          ,@decls
-                                                          ,@body))
-                                                      old-env))
+                                      (nx1-env-body context
+                                                    `((destructuring-bind ,lambda-list ,temp-name
+                                                      ,@decls
+                                                      ,@body))
+                                                    old-env)
                                       *nx-new-p2decls*)))
               (nx1-check-var-bindings var-bound-vars)
               (nx1-punt-bindings vars vals)
@@ -1998,7 +2002,9 @@
 
 
 ;((lambda (lambda-list) . body) . args)
-(defun nx1-lambda-bind (context lambda-list args body &optional (body-environment *nx-lexical-environment*) inline-token)
+(defun nx1-lambda-bind (context lambda-list args body
+                        &key (body-environment *nx-lexical-environment*)
+                          inline-token)
   (let* ((old-env body-environment)
          (arg-env *nx-lexical-environment*)
          (arglist nil)
@@ -2015,7 +2021,8 @@
                         (eq (%car keytail) '&key)))
         (let ((*nx-inline-expansions* new-inline-expansions))
           (return-from nx1-lambda-bind
-            (nx1-call context (nx1-form context `(lambda ,lambda-list ,@body)) args)))))
+            (nx1-call context (nx1-form context `(lambda ,lambda-list ,@body))
+                      args)))))
     (let* ((*nx-lexical-environment* body-environment)
            (*nx-bound-vars* *nx-bound-vars*))
       (with-nx-declarations (pending)
