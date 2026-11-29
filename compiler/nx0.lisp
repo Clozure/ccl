@@ -2460,8 +2460,12 @@ Or something. Right? ~s ~s" var varbits))
 		  (compilation-speed . ,(compilation-speed-optimize-quantity old-env))
 		  (debug . ,(debug-optimize-quantity old-env))))
 	  (if spread-p
-	    (nx1-destructure context lambda-list (car args) nil nil body new-env token)
-	    (nx1-lambda-bind context lambda-list args body new-env token)))))))
+	    (nx1-destructure context lambda-list (car args) nil nil body
+			     :body-env new-env
+			     :inline-token token)
+	    (nx1-lambda-bind context lambda-list args body
+			     :body-environment new-env
+			     :inline-token token)))))))
              
 ; note that regforms are reversed: arg_z is always in the car
 (defun nx1-arglist (args &optional (nregargs (backend-num-arg-regs *target-backend*)))
