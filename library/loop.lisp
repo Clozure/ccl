@@ -1168,7 +1168,7 @@ collected result will be returned as the value of the LOOP."
          (when (and dtype
                     (null initialization)
                     (not (typep nil dtype)))
-           (if (and (subtypep dtype 'complex) (subtypep 'complex dtype))
+           (if (subtypep dtype 'complex)
              (setq initialization 0 dtype 'number)
              (when iteration-variable-p
                (setq dtype `(or null ,dtype)))))
