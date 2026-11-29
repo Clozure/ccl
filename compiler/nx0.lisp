@@ -1329,14 +1329,16 @@ function to the indicated name is true.")
           (return (values nil nil))))
       (values nil nil))))
 
-(defun nx-inline-expansion (sym &optional (env *nx-lexical-environment*) global-only)
+(defun nx-inline-expansion (sym &optional (env *nx-lexical-environment*)
+                                  global-only)
   (let* ((lambda-form nil)
          (containing-env nil)
          (token nil))
-    (if (and (nx-declared-inline-p sym env)
-             (not (gethash sym *nx1-alphatizers*))
-             (not *nx-current-code-note*))
-      (multiple-value-bind (info afunc) (unless global-only (nx-lexical-finfo sym env))
+    (when (and (nx-declared-inline-p sym env)
+               (not (gethash sym *nx1-alphatizers*))
+               (not *nx-current-code-note*))
+      (multiple-value-bind (info afunc)
+          (unless global-only (nx-lexical-finfo sym env))
         (if info
           (setq token afunc
                 containing-env (afunc-environment afunc)
@@ -1346,12 +1348,15 @@ function to the indicated name is true.")
             (if (def-info.lambda info)
               (setq lambda-form (%def-info.lambda info)
                     token sym
-                    containing-env (new-lexical-environment (%def-info.environment info)))
+                    containing-env (new-lexical-environment
+                                    (%def-info.environment info)))
               (unless info
                 (if (cdr (setq info (assq sym *nx-globally-inline*)))
                   (setq lambda-form (%cdr info)
                         token sym
-                        containing-env (new-lexical-environment (new-definition-environment nil))))))))))
+                        containing-env (new-lexical-environment
+                                        (new-definition-environment
+                                         nil))))))))))
     (values lambda-form (nx-closed-environment env containing-env) token)))
 
 (defun nx-closed-environment (current-env target)
