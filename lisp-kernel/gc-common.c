@@ -1510,31 +1510,40 @@ mark_memoized_area(area *a, natural num_memo_dnodes, bitvector refidx)
         if (hashp) Bug(NULL, "header inside hash vector?");
         hash_table_vector_header *hp = (hash_table_vector_header *)d;
         if (hp->flags & nhash_weak_mask) {
-          /* Work around the issue that seems to cause ticket:817,
-             which is that tenured hash vectors that are weak on value
-             aren't always maintained on GCweakvll.  If they aren't and
-             we process them weakly here, nothing will delete the unreferenced
-             elements. */
-          if (!(hp->flags & nhash_weak_value_mask)) {
-            /* Lisp sets the weak flags after it allocates the vector,
-               so a GC in between can tenure it while it is not weak.
-               Then no GC puts it on GCweakvll.  Its keys and values
-               are not marked below, so add it here.  Its link word
-               can be stale, so walk the list. */
-            LispObj v = GCweakvll;
-            while (v && (v != ptr_to_lispobj(hp))) {
-              v = deref(v,1);
-            }
-            if (v == 0) {
-              hp->link = GCweakvll;
-              GCweakvll = ptr_to_lispobj(hp);
-            }
-            /* If header_count is odd, this cuts off the last header field */
-            /* That case is handled specially above */
-            hash_dnode_limit = memo_dnode + ((hash_table_vector_header_count) >>1);
-            hashp = hp;
-            mark_method = 3;
+          /*
+           * We don't mark the weak elements of this hash table vector
+           * below, so ensure that it is on GCweakvll (nothing will finish
+           * its weak processing otherwise).
+           *
+           * Usually it will be there: init_weakvll puts it there from
+           * WEAKVLL.  The wrinkle is that the hash table vector is weak
+           * only once Lisp sets its weak flags.  %grow-hash-table makes
+           * the new vector with no weak flags and sets them after it
+           * copies the entries; %cons-nhash-vector sets them just after
+           * it allocates the vector.  If a GC happens before the vector
+           * gets its weak flags set, then it will see it as an ordinary
+           * vector and possibly tenure it: the vector is then never on
+           * WEAKVLL.  To cover that case, add it here.  We can't tell from
+           * the link word whether the vector is on the list, so we have
+           * to walk the list to see if the vector is there.
+           *
+           * This walk is linear in the length of GCweakvll.  If there
+           * are a lot of weak hash tables with young objects, this
+           * walk could become costly.
+           */
+          LispObj v = GCweakvll;
+          while (v && (v != ptr_to_lispobj(hp))) {
+            v = deref(v,1);
           }
+          if (v == 0) {
+            hp->link = GCweakvll;
+            GCweakvll = ptr_to_lispobj(hp);
+          }
+          /* If header_count is odd, this cuts off the last header field */
+          /* That case is handled specially above */
+          hash_dnode_limit = memo_dnode + ((hash_table_vector_header_count) >>1);
+          hashp = hp;
+          mark_method = 3;
         }
       }
 
