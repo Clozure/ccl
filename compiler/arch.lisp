@@ -29,7 +29,6 @@
 (defconstant tcr-flag-bit-awaiting-preset 1)
 (defconstant tcr-flag-bit-alt-suspend 2)
 (defconstant tcr-flag-bit-propagate-exception 3)
-(defconstant tcr-flag-bit-suspend-ack-pending 4)
 (defconstant tcr-flag-bit-pending-exception 5)
 (defconstant tcr-flag-bit-foreign-exception 6)
 (defconstant tcr-flag-bit-pending-suspend 7)        
