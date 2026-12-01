@@ -2131,10 +2131,11 @@ pc_luser_restore_windows_context(CONTEXT *pcontext, TCR *tcr, pc where)
 }
 
 Boolean
-suspend_tcr(TCR *tcr)
+suspend_tcr(TCR *tcr, Boolean *need_ack)
 {
   int suspend_count = atomic_incf(&(TCR_AUX(tcr)->suspend_count));
   DWORD rc;
+  *need_ack = false;
   if (suspend_count == 1) {
     CONTEXT  *pcontext = (CONTEXT *)TCR_AUX(tcr)->native_thread_info;
     HANDLE hthread = (HANDLE)(TCR_AUX(tcr)->osid);
@@ -2269,26 +2270,30 @@ Boolean mach_suspend_tcr(TCR *tcr)
     
 
 /*
-  Returns true if TCR is now suspended (or being suspended) by us, and
-  sets *SIGNALLED when that took a signal, which the target acknowledges
-  on its suspend semaphore (tcr_suspend_ack).  The caller keeps that
-  bit of bookkeeping itself.  It used to be SUSPEND_ACK_PENDING in the
-  target's tcr->flags; but the target writes other bits of that word
-  without a lock (the ffcall return clears FOREIGN_FPE on every foreign
-  call), so the bit could be lost, the suspender would not wait, and
-  the GC would run with the target loose.
-*/
-static Boolean
-suspend_tcr_noting_signal(TCR *tcr, Boolean *signalled)
+ * Increment the thread's suspend count.  If the count transitions
+ * from 0 to 1, start suspending the thread and return true, unless it
+ * can't be suspended (usually because it has exited).  Otherwise
+ * return false: the thread was already suspended.
+ *
+ * *need_ack is set to true if we sent the thread the suspend signal.
+ * In that case, the thread may still be running, so the caller must
+ * call tcr_suspend_ack() to wait for it.
+ *
+ * The caller must keep track of need_ack.  We used to set a bit in
+ * tcr->flags, but this isn't safe, since a running thread updates its
+ * own flags without locking.
+ */
+Boolean
+suspend_tcr(TCR *tcr, Boolean *need_ack)
 {
   int suspend_count = atomic_incf(&(tcr->suspend_count)), kill_return;
   pthread_t thread;
-  *signalled = false;
+  *need_ack = false;
   if (suspend_count == 1) {
     thread = (pthread_t)(tcr->osid);
     if ((thread != (pthread_t) 0) &&
         (kill_return = pthread_kill(thread, thread_suspend_signal) == 0)) {
-      *signalled = true;
+      *need_ack = true;
     } else {
 #ifdef DARWIN
       if (kill_return != ESRCH) {
@@ -2302,14 +2307,6 @@ suspend_tcr_noting_signal(TCR *tcr, Boolean *signalled)
   }
   return false;
 }
-
-Boolean
-suspend_tcr(TCR *tcr)
-{
-  Boolean signalled;
-
-  return suspend_tcr_noting_signal(tcr, &signalled);
-}
 #endif
 
 #ifdef WINDOWS
@@ -2319,21 +2316,12 @@ tcr_suspend_ack(TCR *tcr)
   return true;
 }
 #else
-/* Only for a TCR that suspend_tcr_noting_signal signalled. */
+/* Only for a thread for which suspend_tcr() set *need_ack. */
 Boolean
 tcr_suspend_ack(TCR *tcr)
 {
   SEM_WAIT_FOREVER(tcr->suspend);
   return true;
-}
-#endif
-
-#ifdef WINDOWS
-static Boolean
-suspend_tcr_noting_signal(TCR *tcr, Boolean *signalled)
-{
-  *signalled = false;
-  return suspend_tcr(tcr);
 }
 #endif
       
@@ -2377,12 +2365,12 @@ kill_tcr(TCR *tcr)
 Boolean
 lisp_suspend_tcr(TCR *tcr)
 {
-  Boolean suspended, signalled;
+  Boolean suspended, need_ack;
   TCR *current = get_tcr(true);
   
   LOCK(lisp_global(TCR_AREA_LOCK),current);
-  suspended = suspend_tcr_noting_signal(tcr, &signalled);
-  if (signalled) {
+  suspended = suspend_tcr(tcr, &need_ack);
+  if (need_ack) {
     while (!tcr_suspend_ack(tcr));
   }
   UNLOCK(lisp_global(TCR_AREA_LOCK),current);
@@ -2605,24 +2593,23 @@ void
 suspend_other_threads(Boolean for_gc)
 {
   TCR *current = get_tcr(true), *other, *next;
-  int dead_tcr_count = 0, ntcrs = 0, nsignalled = 0, i;
-  Boolean signalled;
+  int dead_tcr_count = 0, num_tcrs = 0, num_unacked = 0, i;
+  Boolean need_ack;
 
   LOCK(lisp_global(TCR_AREA_LOCK), current);
-  /* The ring cannot change while we hold TCR_AREA_LOCK, so the threads
-     we signal can be kept on our own stack (not in malloc'ed memory: a
-     thread we have stopped may hold malloc's lock). */
+
   for (other = TCR_AUX(current)->next; other != current; other = TCR_AUX(other)->next) {
-    ntcrs++;
+    num_tcrs++;
   }
   {
-    TCR *signalled_tcrs[ntcrs + 1];
+    /* avoid malloc: we might have stopped a thread holding a malloc lock */
+    TCR *unacked[num_tcrs + 1];
 
     for (other = TCR_AUX(current)->next; other != current; other = TCR_AUX(other)->next) {
       if ((TCR_AUX(other)->osid != 0)) {
-        suspend_tcr_noting_signal(other, &signalled);
-        if (signalled) {
-          signalled_tcrs[nsignalled++] = other;
+        suspend_tcr(other, &need_ack);
+        if (need_ack) {
+          unacked[num_unacked++] = other;
         }
         if (TCR_AUX(other)->osid == 0) {
           dead_tcr_count++;
@@ -2632,8 +2619,8 @@ suspend_other_threads(Boolean for_gc)
       }
     }
 
-    for (i = 0; i < nsignalled; i++) {
-      other = signalled_tcrs[i];
+    for (i = 0; i < num_unacked; i++) {
+      other = unacked[i];
       if ((TCR_AUX(other)->osid != 0)) {
         tcr_suspend_ack(other);
       }
