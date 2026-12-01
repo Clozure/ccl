@@ -235,7 +235,7 @@ Boolean create_system_thread(size_t stack_size,
 TCR *get_tcr(Boolean);
 TCR *get_interrupt_tcr(Boolean);
 
-Boolean suspend_tcr(TCR *);
+Boolean suspend_tcr(TCR *, Boolean *);
 Boolean resume_tcr(TCR *);
 Boolean kill_tcr(TCR *);
 
