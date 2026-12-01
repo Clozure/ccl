@@ -17,7 +17,7 @@ VC_REVISION := "$(shell git describe --dirty 2>/dev/null || echo unknown)"
 
 OSVERSION=10.13
 
-VPATH = ..
+VPATH = ..:../x86
 RM = /bin/rm
 CC=cc
 AS = as
@@ -34,13 +34,15 @@ COPT = -O
 # however.
 WFORMAT = -Wno-format
 PLATFORM_H = platform-darwinx8664.h
+INCLUDES = -I.. -I../x86
 
 .s.o:
-	$(M4) $(M4FLAGS) -I../ $< | $(AS) $(ASFLAGS) -mmacosx-version-min=$(OSVERSION) -o $@ -
+	$(M4) $(M4FLAGS) $(INCLUDES) $< | $(AS) $(ASFLAGS) \
+		-mmacosx-version-min=$(OSVERSION) -o $@ -
 .c.o:
 	$(CC) -include ../$(PLATFORM_H) -c $< -arch x86_64 $(CDEFINES) \
 	$(CDEBUG) $(COPT) $(WFORMAT) \
-	 -I. -mmacosx-version-min=$(OSVERSION) -o $@
+	 -I. $(INCLUDES) -mmacosx-version-min=$(OSVERSION) -o $@
 
 SPOBJ = x86-spjump64.o x86-spentry64.o x86-subprims64.o 
 ASMOBJ = x86-asmutils64.o imports.o
@@ -50,7 +52,7 @@ COBJ  = pmcl-kernel.o gc-common.o x86-gc.o bits.o  x86-exceptions.o \
 	thread_manager.o lisp-debug.o image.o memory.o unix-calls.o \
 	mach-o-image.o
 
-DEBUGOBJ = lispdcmd.o plprint.o plsym.o xlbt.o x86_print.o
+DEBUGOBJ = lispdcmd.o plprint.o plsym.o x86-lbt.o x86-print.o
 KERNELOBJ= imports.o $(COBJ) x86-asmutils64.o mach_exc_server.o
 
 SPINC =	lisp.s m4macros.m4 x86-constants.s x86-macros.s errors.s x86-uuo.s \

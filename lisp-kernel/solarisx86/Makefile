@@ -15,7 +15,7 @@
 
 VC_REVISION := "$(shell git describe --dirty 2>/dev/null || echo unknown)"
 
-VPATH = ..
+VPATH = ..:../x86
 RM = /bin/rm
 AS = gas
 # In earlier OpenSolaris releases, the bundled GNU m4 didn't work to
@@ -33,12 +33,14 @@ COPT = -O2
 # however.
 WFORMAT = -Wno-format
 PLATFORM_H = platform-solarisx86.h
+INCLUDES = -I.. -I../x86
 
 
 .s.o:
-	$(M4) $(M4FLAGS) -I../ $< | $(AS)  $(ASFLAGS) -o $@
+	$(M4) $(M4FLAGS) $(INCLUDES) $< | $(AS)  $(ASFLAGS) -o $@
 .c.o:
-	$(CC) -include ../$(PLATFORM_H) -c $< $(CDEFINES) $(CDEBUG) $(COPT) $(WFORMAT) -m32 -o $@
+	$(CC) -include ../$(PLATFORM_H) $(INCLUDES) -c $< $(CDEFINES) \
+		$(CDEBUG) $(COPT) $(WFORMAT) -m32 -o $@
 
 SPOBJ = pad.o x86-spjump32.o x86-spentry32.o x86-subprims32.o
 ASMOBJ = x86-asmutils32.o imports.o
@@ -47,7 +49,7 @@ COBJ  = pmcl-kernel.o gc-common.o x86-gc.o bits.o  x86-exceptions.o \
 	x86-utils.o \
 	image.o thread_manager.o lisp-debug.o memory.o unix-calls.o
 
-DEBUGOBJ = lispdcmd.o plprint.o plsym.o xlbt.o x86_print.o
+DEBUGOBJ = lispdcmd.o plprint.o plsym.o x86-lbt.o x86-print.o
 KERNELOBJ= $(COBJ) x86-asmutils32.o  imports.o
 
 SPINC =	lisp.s m4macros.m4 x86-constants.s x86-macros.s errors.s x86-uuo.s \

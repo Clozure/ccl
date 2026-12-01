@@ -19,7 +19,7 @@ OSVERSION=10.9
 
 MDYNAMIC_NO_PIC = $(shell ($(CC) --help -v 2>&1 | grep -q -e "-mdynamic-no-pic") && /bin/echo "-mdynamic-no-pic")
 
-VPATH = ..
+VPATH = ..:../x86
 RM = /bin/rm
 AS = as
 M4 = gm4
@@ -49,13 +49,14 @@ COPT = -O2
 WFORMAT = -Wno-format
 CC=cc
 PLATFORM_H = platform-darwinx8632.h
+INCLUDES = -I.. -I../x86
 
 .s.o:
-	$(M4) $(M4FLAGS) -I../ $< | $(AS) $(ASFLAGS) -o $@
+	$(M4) $(M4FLAGS) $(INCLUDES) $< | $(AS) $(ASFLAGS) -o $@
 .c.o:
 	$(CC) -include ../$(PLATFORM_H) -c -arch i386 $< $(CDEFINES) \
 	$(CDEBUG) $(COPT) $(MDYNAMIC_NO_PIC) $(WFORMAT) \
-	-I. -mmacosx-version-min=$(OSVERSION) -o $@
+	-I. $(INCLUDES) -mmacosx-version-min=$(OSVERSION) -o $@
 
 SPOBJ = x86-spjump32.o x86-spentry32.o x86-subprims32.o
 ASMOBJ = x86-asmutils32.o imports.o
@@ -65,7 +66,7 @@ COBJ  = pmcl-kernel.o gc-common.o bits.o  \
 	x86-utils.o \
 	x86-exceptions.o unix-calls.o mach-o-image.o
 
-DEBUGOBJ = lispdcmd.o plprint.o plsym.o x86_print.o xlbt.o
+DEBUGOBJ = lispdcmd.o plprint.o plsym.o x86-print.o x86-lbt.o
 KERNELOBJ= imports.o $(COBJ) x86-asmutils32.o mach_exc_server.o
 
 SPINC =	lisp.s m4macros.m4 x86-constants.s x86-macros.s errors.s x86-uuo.s x86-constants32.s lisp_globals.s

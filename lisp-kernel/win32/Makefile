@@ -33,7 +33,7 @@
 # If git is available, use it to include revision information.
 VC_REVISION := "$(shell git describe --dirty 2>/dev/null || echo unknown)"
 
-VPATH = ../
+VPATH = ..:../x86
 RM = rm
 
 # These are expected to be from "/mingw32/bin"
@@ -52,6 +52,7 @@ COPT = -O
 # however.
 WFORMAT = -Wno-format
 PLATFORM_H = platform-win32.h
+INCLUDES = -I.. -I../x86
 
 # There may be some confusion about whether or not C symbols have
 # leading underscores or not.  The assembler sources seem to
@@ -65,9 +66,10 @@ PLATFORM_H = platform-win32.h
 SUPPRESS_UNDERSCORES=#-fno-leading-underscore
 
 .s.o:
-	$(M4) $(M4FLAGS) -I../ $< | $(AS)  $(ASFLAGS) -o $@
+	$(M4) $(M4FLAGS) $(INCLUDES) $< | $(AS)  $(ASFLAGS) -o $@
 .c.o:
-	$(CC) -m32 -include ../$(PLATFORM_H) -c $< $(CDEFINES) $(CDEBUG) $(COPT) $(WFORMAT) ${SUPPRESS_UNDERSCORES} -o $@
+	$(CC) -m32 -include ../$(PLATFORM_H) $(INCLUDES) -c $< $(CDEFINES) \
+		$(CDEBUG) $(COPT) $(WFORMAT) ${SUPPRESS_UNDERSCORES} -o $@
 
 # order matters: x86-spjump32.o must be first.
 SPOBJ = x86-spjump32.o x86-spentry32.o x86-subprims32.o
@@ -77,7 +79,7 @@ COBJ  = pmcl-kernel.o gc-common.o x86-gc.o bits.o  x86-exceptions.o \
 	x86-utils.o \
 	image.o thread_manager.o lisp-debug.o memory.o windows-calls.o
 
-DEBUGOBJ = lispdcmd.o plprint.o plsym.o xlbt.o x86_print.o
+DEBUGOBJ = lispdcmd.o plprint.o plsym.o x86-lbt.o x86-print.o
 KERNELOBJ= $(COBJ) x86-asmutils32.o  imports.o
 
 SPINC =	lisp.s m4macros.m4 x86-constants.s x86-macros.s errors.s x86-uuo.s \

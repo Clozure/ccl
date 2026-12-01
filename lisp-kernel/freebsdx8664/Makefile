@@ -15,7 +15,7 @@
 
 VC_REVISION != sh -c "git describe --dirty 2>/dev/null || echo unknown"
 
-VPATH = ..
+VPATH = ..:../x86
 RM = /bin/rm
 M4 = m4
 M4FLAGS = -DFREEBSD -DX86 -DX8664 -DHAVE_TLS
@@ -26,6 +26,7 @@ COPT = -O2
 # however.
 WFORMAT = -Wno-format
 PLATFORM_H = platform-freebsdx8664.h
+INCLUDES = -I.. -I../x86
 
 SPOBJ = pad.o x86-spjump64.o x86-spentry64.o x86-subprims64.o
 ASMOBJ = x86-asmutils64.o imports.o
@@ -34,7 +35,7 @@ COBJ  = pmcl-kernel.o gc-common.o  x86-gc.o bits.o  x86-exceptions.o \
 	x86-utils.o \
 	image.o thread_manager.o lisp-debug.o memory.o unix-calls.o
 
-DEBUGOBJ = lispdcmd.o plprint.o plsym.o xlbt.o x86_print.o
+DEBUGOBJ = lispdcmd.o plprint.o plsym.o x86-lbt.o x86-print.o
 KERNELOBJ= $(COBJ) x86-asmutils64.o  imports.o
 
 SPINC =	lisp.s m4macros.m4 x86-constants.s x86-macros.s errors.s x86-uuo.s \
@@ -53,9 +54,10 @@ all:	../../fx86cl64
 OSLIBS = -lm -lthr
 
 .s.o:
-	$(M4) $(M4FLAGS) -I../ $< | clang -c -g -x assembler -o $@ -
+	$(M4) $(M4FLAGS) $(INCLUDES) $< | clang -c -g -x assembler -o $@ -
 .c.o:
-	$(CC) -include ../$(PLATFORM_H) -c $< $(CDEFINES) $(CDEBUG) $(COPT) $(WFORMAT) -m64 -o $@
+	$(CC) -include ../$(PLATFORM_H) $(INCLUDES) -c $< $(CDEFINES) \
+		$(CDEBUG) $(COPT) $(WFORMAT) -m64 -o $@
 
 ../../fx86cl64:	$(KSPOBJ) $(KERNELOBJ) $(DEBUGOBJ)
 	$(CC) -m64 $(CDEBUG) -Wl,--export-dynamic -o $@  $(KSPOBJ) $(KERNELOBJ) $(DEBUGOBJ) $(OSLIBS)
