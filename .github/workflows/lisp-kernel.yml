@@ -42,13 +42,18 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
+        # MSYS2 deprecates both environments, but the Windows interface
+        # databases are built from MSVCRT headers (see win64/Makefile),
+        # so stay with the MSVCRT environments for now.
         include:
           - port: win64
             msystem: MINGW64
             gcc: mingw-w64-x86_64-gcc
+            deprecation: msystem-mingw64
           - port: win32
             msystem: MINGW32
             gcc: mingw-w64-i686-gcc
+            deprecation: msystem-mingw32
     defaults:
       run:
         shell: msys2 {0}
@@ -57,6 +62,7 @@ jobs:
       with:
         msystem: ${{ matrix.msystem }}
         install: ${{ matrix.gcc }} git m4 make
+        suppress-deprecation-warnings: ${{ matrix.deprecation }}
     - uses: actions/checkout@v7
     - name: Build for ${{ matrix.port }}
       run: make
