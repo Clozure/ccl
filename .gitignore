@@ -40,9 +40,6 @@ cocoa-ide/altconsole/AltConsole
 cocoa-ide/altconsole/AltConsole.app
 cocoa-ide/ide-contents/Info.plist
 
-lisp-kernel/darwinx8632/mach_exc.h
-lisp-kernel/darwinx8632/mach_exc_server.c
-lisp-kernel/darwinx8632/probes.h
 lisp-kernel/darwinx8664/mach_exc.h
 lisp-kernel/darwinx8664/mach_exc_server.c
 lisp-kernel/darwinarm64/mach_exc.h
