@@ -7,35 +7,73 @@ permissions:
 
 jobs:
   linux:
-    runs-on: ubuntu-latest
+    runs-on: ${{ matrix.runner }}
     timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - port: linuxx8664
+            runner: ubuntu-latest
+          - port: linuxx8632
+            runner: ubuntu-latest
+            packages: gcc-multilib
+          - port: linuxarm64
+            runner: ubuntu-24.04-arm
+          # Cross-compiled; there are no hosted 32-bit ARM runners.
+          - port: linuxarm
+            runner: ubuntu-latest
+            packages: gcc-arm-linux-gnueabihf
+            make-args: CROSS=arm-linux-gnueabihf-
     steps:
+    - name: Install toolchain
+      if: matrix.packages
+      run: |
+        sudo apt-get update
+        sudo apt-get install -y ${{ matrix.packages }}
     - uses: actions/checkout@v7
-    - name: Build for Linux x86-64
-      run: make
-      working-directory: lisp-kernel/linuxx8664
+    - name: Build for ${{ matrix.port }}
+      run: make ${{ matrix.make-args }}
+      working-directory: lisp-kernel/${{ matrix.port }}
 
   windows:
     runs-on: windows-latest
     timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - port: win64
+            msystem: MINGW64
+            gcc: mingw-w64-x86_64-gcc
+          - port: win32
+            msystem: MINGW32
+            gcc: mingw-w64-i686-gcc
     defaults:
       run:
         shell: msys2 {0}
     steps:
     - uses: msys2/setup-msys2@v2
       with:
-        msystem: MINGW64
-        install: mingw-w64-x86_64-gcc git m4 make
+        msystem: ${{ matrix.msystem }}
+        install: ${{ matrix.gcc }} git m4 make
     - uses: actions/checkout@v7
-    - name: Build for Windows x86-64
+    - name: Build for ${{ matrix.port }}
       run: make
-      working-directory: lisp-kernel/win64
+      working-directory: lisp-kernel/${{ matrix.port }}
 
+  # macos-latest is Apple silicon.  darwinx8664 cross-compiles there
+  # (its Makefile passes -arch x86_64 throughout), which keeps working
+  # after GitHub retires its last Intel macOS image.
   macos:
     runs-on: macos-latest
     timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        port: [darwinarm64, darwinx8664]
     steps:
     - uses: actions/checkout@v7
-    - name: Build for macOS x86-64
+    - name: Build for ${{ matrix.port }}
       run: make
-      working-directory: lisp-kernel/darwinx8664
+      working-directory: lisp-kernel/${{ matrix.port }}
