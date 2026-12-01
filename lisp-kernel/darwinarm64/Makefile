@@ -14,7 +14,7 @@ VC_REVISION := "$(shell git describe --dirty 2>/dev/null || echo unknown)"
 # arm64 macOS exists only on Big Sur and later.
 OSVERSION = 11.0
 
-VPATH = ../
+VPATH = ..:../arm64
 RM = /bin/rm
 CC = cc
 ASFLAGS =
@@ -26,13 +26,15 @@ CDEBUG = -g
 COPT = -O2 -falign-functions=8
 WFORMAT = -Wno-format
 PLATFORM_H = platform-darwinarm64.h
+INCLUDES = -I.. -I../arm64
 
 .s.o:
-	$(CC) -c -x assembler-with-cpp -I../ $< $(CDEFINES) \
+	$(CC) -c -x assembler-with-cpp $(INCLUDES) $< $(CDEFINES) \
 		-mmacosx-version-min=$(OSVERSION) -o $@
 .c.o:
-	$(CC) -include ../$(PLATFORM_H) -c $< $(CDEFINES) $(CDEBUG) $(COPT) \
-		$(WFORMAT) -mmacosx-version-min=$(OSVERSION) -o $@
+	$(CC) -include ../$(PLATFORM_H) $(INCLUDES) -c $< $(CDEFINES) \
+		$(CDEBUG) $(COPT) $(WFORMAT) \
+		-mmacosx-version-min=$(OSVERSION) -o $@
 
 SPOBJ = arm64-spentry.o
 ASMOBJ = arm64-asmutils.o arm64-imports.o
@@ -65,9 +67,7 @@ $(ASMOBJ): $(SPINC)
 $(COBJ): $(CHEADERS)
 $(DEBUGOBJ): $(CHEADERS) lispdcmd.h
 
-mach_exc_server.o: mach_exc_server.c mach_exc.h
-	$(CC) -include ../$(PLATFORM_H) -c mach_exc_server.c $(CDEFINES) \
-	  $(CDEBUG) $(COPT) $(WFORMAT) -mmacosx-version-min=$(OSVERSION) -o $@
+mach_exc_server.o: mach_exc.h
 
 mach_exc_server.c: ../mach_exc.defs
 	mig -arch arm64 -header /dev/null -user /dev/null \
@@ -84,7 +84,7 @@ cclean:
 clean: cclean
 	$(RM) -f $(SPOBJ)
 
-arm64-imports.o: ../arm64-imports.s ../arm64-asm.h
+arm64-imports.o: arm64-imports.s arm64-asm.h
 
 # GNU Make: delete any target file if its recipe fails after starting
 # to write it.

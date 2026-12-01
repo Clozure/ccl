@@ -5,7 +5,7 @@ VC_REVISION := "$(shell git describe --dirty 2>/dev/null || echo unknown)"
 
 # See <http://people.debian.org/~wookey/bootstrap.html>
 #CROSS=aarch64-linux-gnu-
-VPATH = ../
+VPATH = ..:../arm64
 RM = /bin/rm
 AS = ${CROSS}as
 CC = ${CROSS}gcc
@@ -27,6 +27,7 @@ WFORMAT = -Wno-format
 # audit warnings does not also discard this.
 WARN = -Wswitch -Wno-unused-parameter
 PLATFORM_H = platform-linuxarm64.h
+INCLUDES = -I.. -I../arm64
 
 
 # If the linker supports a "--hash-style=" option, use traditional
@@ -41,9 +42,10 @@ endif
 
 
 .s.o:
-	$(CC) -c -x assembler-with-cpp -I../ $< $(CDEFINES) -o $@
+	$(CC) -c -x assembler-with-cpp $(INCLUDES) $< $(CDEFINES) -o $@
 .c.o:
-	$(CC) -include ../$(PLATFORM_H) -c $< $(CDEFINES) $(CDEBUG) $(COPT)   $(WFORMAT) $(WARN)  -o $@
+	$(CC) -include ../$(PLATFORM_H) $(INCLUDES) -c $< $(CDEFINES) \
+		$(CDEBUG) $(COPT) $(WFORMAT) $(WARN) -o $@
 
 SPOBJ = pad.o  arm64-spentry.o
 ASMOBJ = arm64-asmutils.o arm64-imports.o
@@ -84,4 +86,4 @@ cclean:
 clean:	cclean
 	$(RM) -f $(SPOBJ)
 
-arm64-imports.o: ../arm64-imports.s ../arm64-asm.h
+arm64-imports.o: arm64-imports.s arm64-asm.h
