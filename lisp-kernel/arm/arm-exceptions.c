@@ -1327,7 +1327,11 @@ callback_to_lisp (LispObj callback_macptr, ExceptionInformation *xp,
   */
   callback_ptr = ((macptr *)ptr_from_lispobj(untag(callback_macptr)))->address;
   UNLOCK_EXCEPTION_LOCK(tcr);
-  delta = ((int (*)())callback_ptr) (xp, arg1, arg2, fnreg, offset);
+  {
+    typedef int (*xp_trap_callback)(ExceptionInformation *, natural,
+                                    natural, natural, natural);
+    delta = ((xp_trap_callback)callback_ptr)(xp, arg1, arg2, fnreg, offset);
+  }
   LOCK_EXCEPTION_LOCK(tcr);
 
   if (bumpP) {
