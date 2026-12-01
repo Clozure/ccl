@@ -16,12 +16,9 @@
 VC_REVISION := "$(shell git describe --dirty 2>/dev/null || echo unknown)"
 
 # default float-abi to whatever the toolchain defaults to.
-FLOAT_ABI_OPTION =
-VPATH = ../
-# default float-abi to whatever the toolchain defaults to.
 # allow float-abi.mk to override
 FLOAT_ABI_OPTION =
-VPATH = ../
+VPATH = ..:../arm
 RM = /bin/rm
 # compile natively,  on a 32-bit ARM v7 running Linux
 CROSS=
@@ -40,6 +37,7 @@ COPT = -O2
 # however.
 WFORMAT = -Wno-format
 PLATFORM_H = platform-linuxarm.h
+INCLUDES = -I.. -I../arm
 include float_abi.mk
 
 # If the linker supports a "--hash-style=" option, use traditional
@@ -60,9 +58,11 @@ endif
 A32 = $(shell ($(AS) --help -v 2>&1 | grep -q -e "-a32") && /bin/echo "-a32")
 
 .s.o:
-	$(M4) $(M4FLAGS) -I../ $< | $(AS) $(A32) $(ASFLAGS) -o $@
+	$(M4) $(M4FLAGS) $(INCLUDES) $< | $(AS) $(A32) $(ASFLAGS) -o $@
 .c.o:
-	$(CC) -include ../$(PLATFORM_H) -c $< $(CDEFINES) $(CDEBUG) $(COPT) -marm -march=armv7-a -mfpu=vfp $(FLOAT_ABI_OPTION) $(WFORMAT)  -o $@
+	$(CC) -include ../$(PLATFORM_H) $(INCLUDES) -c $< $(CDEFINES) \
+		$(CDEBUG) $(COPT) -marm -march=armv7-a -mfpu=vfp \
+		$(FLOAT_ABI_OPTION) $(WFORMAT) -o $@
 
 SPOBJ = pad.o  arm-spentry.o
 ASMOBJ = arm-asmutils.o imports.o
@@ -70,7 +70,7 @@ ASMOBJ = arm-asmutils.o imports.o
 COBJ  = pmcl-kernel.o gc-common.o arm-gc.o bits.o  arm-exceptions.o \
 	image.o thread_manager.o lisp-debug.o memory.o unix-calls.o
 
-DEBUGOBJ = lispdcmd.o plprint.o plsym.o albt.o arm_print.o
+DEBUGOBJ = lispdcmd.o plprint.o plsym.o arm-lbt.o arm-print.o
 KERNELOBJ= $(COBJ) arm-asmutils.o  imports.o
 
 SPINC =	lisp.s m4macros.m4 arm-constants.s arm-macros.s errors.s arm-uuo.s \

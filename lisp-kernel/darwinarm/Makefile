@@ -13,7 +13,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-VPATH = ../
+VPATH = ..:../arm
 RM = /bin/rm
 AS = /Developer/Platforms/iPhoneOS.platform/Developer/usr/libexec/gcc/darwin/arm/as
 M4 = m4
@@ -27,13 +27,15 @@ COPT = #-O2
 # however.
 WFORMAT = -Wno-format
 PLATFORM_H = platform-darwinarm.h
+INCLUDES = -I.. -I../arm
 
 
 
 .s.o:
-	$(M4) $(M4FLAGS) -I../ $< | $(AS) $(A32) $(ASFLAGS) -o $@
+	$(M4) $(M4FLAGS) $(INCLUDES) $< | $(AS) $(A32) $(ASFLAGS) -o $@
 .c.o:
-	$(CC) -arch arm -include ../$(PLATFORM_H) -c $< $(CDEFINES) $(CDEBUG) $(COPT) -marm $(WFORMAT)  -o $@
+	$(CC) -arch arm -include ../$(PLATFORM_H) $(INCLUDES) -c $< \
+		$(CDEFINES) $(CDEBUG) $(COPT) -marm $(WFORMAT) -o $@
 
 SPOBJ = arm-spentry.o arm-subprims.o
 ASMOBJ = arm-asmutils.o imports.o
@@ -41,7 +43,7 @@ ASMOBJ = arm-asmutils.o imports.o
 COBJ  = pmcl-kernel.o gc-common.o arm-gc.o bits.o  arm-exceptions.o \
 	image.o thread_manager.o lisp-debug.o memory.o unix-calls.o
 
-DEBUGOBJ = lispdcmd.o plprint.o plsym.o albt.o arm_print.o
+DEBUGOBJ = lispdcmd.o plprint.o plsym.o arm-lbt.o arm-print.o
 KERNELOBJ= $(COBJ) arm-asmutils.o  imports.o
 
 SPINC =	lisp.s m4macros.m4 arm-constants.s arm-macros.s errors.s arm-uuo.s

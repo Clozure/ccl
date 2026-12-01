@@ -35,7 +35,7 @@ NDKINC = $(SYSROOT)/usr/include
 ABI = arm-linux-androideabi
 NDKBIN = $(NDK)/toolchains/$(ABI)-4.9/prebuilt/$(HOST)/bin/$(ABI)-
 GCCLIB = $(NDK)/toolchains/$(ABI)-4.9/prebuilt/$(HOST)/lib/gcc/$(ABI)/4.9/armv7-a
-VPATH = ../
+VPATH = ..:../arm
 RM = /bin/rm
 AS = $(NDKBIN)as
 CC = $(NDKBIN)gcc --sysroot $(SYSROOT)
@@ -51,6 +51,7 @@ COPT = #-O2
 # however.
 WFORMAT = -Wno-format
 PLATFORM_H = platform-androidarm.h
+INCLUDES = -I.. -I../arm
 
 # If the linker supports a "--hash-style=" option, use traditional
 # Sysv hash tables.  (If it doesn't support that option, assume
@@ -65,9 +66,10 @@ endif
 
 
 .s.o:
-	$(M4) $(M4FLAGS) -I../ $< | $(AS) $(ASFLAGS) -o $@
+	$(M4) $(M4FLAGS) $(INCLUDES) $< | $(AS) $(ASFLAGS) -o $@
 .c.o:
-	$(CC) -include ../$(PLATFORM_H) -I. -I$(NDKINC) -c $<  $(CDEFINES) $(CDEBUG) $(COPT) $(WFORMAT) -fPIC -o $@
+	$(CC) -include ../$(PLATFORM_H) -I. $(INCLUDES) -I$(NDKINC) -c $< \
+		$(CDEFINES) $(CDEBUG) $(COPT) $(WFORMAT) -fPIC -o $@
 
 
 # -nostdinc -isystem ${NDK}/usr/gcc-include -isystem $(NDK)/usr/include
@@ -79,7 +81,7 @@ COBJ  = pmcl-kernel.o gc-common.o arm-gc.o bits.o  arm-exceptions.o \
 	image.o thread_manager.o lisp-debug.o memory.o unix-calls.o \
 	android_native_app_glue.o
 
-DEBUGOBJ = lispdcmd.o plprint.o plsym.o albt.o arm_print.o
+DEBUGOBJ = lispdcmd.o plprint.o plsym.o arm-lbt.o arm-print.o
 KERNELOBJ= $(COBJ) arm-asmutils.o  imports.o
 
 SPINC =	lisp.s m4macros.m4 arm-constants.s arm-macros.s errors.s arm-uuo.s \
@@ -104,7 +106,7 @@ APPLIBS = $(OSLIBS) $(NDKLIB)/crtbegin_dynamic.o $(NDKLIB)/crtend_android.o $(GC
 
 
 ../../libaarmcl.so:	$(KSPOBJ) $(KERNELOBJ) $(DEBUGOBJ) ./armandroid.x ./fixlib
-	$(LD) --shared -fPIC -Bdynamic -dynamic-linker /system/bin/linker -nostdlib -z nocopyreloc  -o ../../libaarmcl.so  -L $(NDKLIB) pad.o arm-spentry.o  pmcl-kernel.o gc-common.o arm-gc.o bits.o arm-exceptions.o image.o thread_manager.o lisp-debug.o memory.o unix-calls.o arm-asmutils.o imports.o lispdcmd.o plprint.o plsym.o albt.o arm_print.o android_native_app_glue.o --no-as-needed --warn-shared-textrel $(OSLIBS)
+	$(LD) --shared -fPIC -Bdynamic -dynamic-linker /system/bin/linker -nostdlib -z nocopyreloc  -o ../../libaarmcl.so  -L $(NDKLIB) pad.o arm-spentry.o  pmcl-kernel.o gc-common.o arm-gc.o bits.o arm-exceptions.o image.o thread_manager.o lisp-debug.o memory.o unix-calls.o arm-asmutils.o imports.o lispdcmd.o plprint.o plsym.o arm-lbt.o arm-print.o android_native_app_glue.o --no-as-needed --warn-shared-textrel $(OSLIBS)
 #	./fixlib $(LIBBASE) >> ../../libaarmcl.so
 
 ../../aarmcl:	aarmcl.o
