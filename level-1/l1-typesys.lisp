@@ -3795,10 +3795,12 @@
                                    (uvsize object))))))))
 	 (or (eq (array-ctype-element-type type) *wild-type*)
 	     (eql (array-ctype-typecode type)
-		  (if (or (eql typecode target::subtag-arrayH)
+                  (if (or (eql typecode target::subtag-arrayH)
                           (eql typecode target::subtag-vectorH))
-                      (ldb target::arrayH.flags-cell-subtag-byte (the fixnum (%svref object target::arrayH.flags-cell)))
-                      typecode))
+                    (ldb target::arrayH.flags-cell-subtag-byte
+                         (the fixnum
+                              (%svref object target::arrayH.flags-cell)))
+                    typecode))
 	     (type= (array-ctype-specialized-element-type type)
 		    (specifier-type (array-element-type object)))))))
 
