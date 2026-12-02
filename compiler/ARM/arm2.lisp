@@ -9151,10 +9151,7 @@ v idx-reg constidx val-reg (arm2-unboxed-reg-for-aset seg type-keyword val-reg s
     (let* ((*arm2-vstack* *arm2-vstack*)
            (*arm2-cstack* *arm2-cstack*)
            (next-arg-word 0)
-           (natural-64-bit-alignment
-            (case (backend-target-os *target-backend*)
-              (:darwinarm nil)
-              (t t)))
+           (natural-64-bit-alignment t)
            (continue-label (backend-get-next-label)))
       (declare (fixnum next-arg-word))
       (arm2-vpush-register seg (arm2-one-untargeted-reg-form seg address arm::arg_z))
@@ -9578,7 +9575,7 @@ v idx-reg constidx val-reg (arm2-unboxed-reg-for-aset seg type-keyword val-reg s
                                              (old-stack (arm2-encode-stack)))
   (ecase (backend-name *target-backend*)
     (:linuxarm32 (! alloc-eabi-c-frame 0))
-    ((:darwinarm32 :darwinarm64 :linuxarm64) (! alloc-c-frame 0)))
+    ((:darwinarm64 :linuxarm64) (! alloc-c-frame 0)))
   (arm2-open-undo $undo-arm-c-frame)
   (arm2-undo-body seg vreg xfer body old-stack))
 
@@ -9586,7 +9583,7 @@ v idx-reg constidx val-reg (arm2-unboxed-reg-for-aset seg type-keyword val-reg s
                                                                (old-stack (arm2-encode-stack)))
   (let* ((reg (arm2-one-untargeted-reg-form seg size arm::arg_z)))
     (ecase (backend-name *target-backend*)
-      ((:linuxarm :darwinarm :androidarm) (! alloc-variable-eabi-c-frame reg)))
+      ((:linuxarm :androidarm) (! alloc-variable-eabi-c-frame reg)))
     (arm2-open-undo $undo-arm-c-frame)
     (arm2-undo-body seg vreg xfer body old-stack)))
 

@@ -12091,7 +12091,7 @@
 
 #-x8632-target
 (defun x8632-xcompile-lambda (def &key show-vinsns (symbolic-names t)
-                                  (target :darwinx8632)
+                                  (target :linuxx8632)
                                   (disassemble t))
   (let* ((*x862-debug-mask* (if show-vinsns
                               (ash 1 x862-debug-vinsns-bit)

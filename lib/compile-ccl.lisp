@@ -176,7 +176,6 @@
                         (:darwinppc32 'ffi-darwinppc32)
                         (:darwinppc64 'ffi-darwinppc64)
                         (:linuxppc64 'ffi-linuxppc64)
-                        (:darwinx8632 'ffi-darwinx8632)
                         (:linuxx8664 'ffi-linuxx8664)
                         (:darwinx8664 'ffi-darwinx8664)
                         (:freebsdx8664 'ffi-freebsdx8664)
@@ -188,7 +187,6 @@
                         (:freebsdx8632 'ffi-freebsdx8632)
                         (:linuxarm 'ffi-linuxarm)
                         (:androidarm 'ffi-androidarm)
-                        (:darwinarm 'ffi-darwinarm)
                         (:darwinarm64 'ffi-darwinarm64)
                         (:linuxarm64 'ffi-linuxarm64))))
             ;; Both arm64 targets delegate to the shared AAPCS64
@@ -294,11 +292,11 @@
 	     '(ppc-error-signal ppc-trap-support
 	       ppc-threads-utils ppc-callback-support))            
             ((:linuxx8664 :freebsdx8664 :darwinx8664 :solarisx8664
-                          :darwinx8632 :win64  :linuxx8632 :win32 :solarisx8632
+                          :win64  :linuxx8632 :win32 :solarisx8632
                           :freebsdx8632)
              '(x86-error-signal x86-trap-support
                x86-threads-utils x86-callback-support))
-            ((:linuxarm :darwinarm :androidarm)
+            ((:linuxarm :androidarm)
              '(arm-error-signal arm-trap-support
                arm-threads-utils arm-callback-support))
             ((:darwinarm64 :linuxarm64)
@@ -499,7 +497,6 @@
     (:linuxppc32 "ppc-boot")
     (:darwinppc64 "ppc-boot64.image")
     (:linuxppc64 "ppc-boot64")
-    (:darwinx8632 "x86-boot32.image")
     (:linuxx8664 "x86-boot64")
     (:freebsdx8664 "fx86-boot64")
     (:darwinx8664 "x86-boot64.image")
@@ -519,7 +516,6 @@
     (:darwinppc32 "dppccl")
     (:linuxppc32 "ppccl")
     (:darwinppc64 "dppccl64")
-    (:darwinx8632 "dx86cl")
     (:linuxppc64 "ppccl64")
     (:linuxx8664 "lx86cl64")
     (:freebsdx8664 "fx86cl64")
@@ -531,7 +527,6 @@
     (:solarisx8632 "sx86cl")
     (:freebsdx8632 "fx86cl")
     (:linuxarm "armcl")
-    (:darwinarm "darmcl")
     (:androidarm "aarmcl")
     (:darwinarm64 "darm64cl")
     (:linuxarm64 "arm64cl")))
@@ -545,7 +540,6 @@
     (:linuxppc32 "linuxppc")
     (:darwinppc64 "darwinppc64")
     (:linuxppc64 "linuxppc64")
-    (:darwinx8632 "darwinx8632")
     (:linuxx8664 "linuxx8664")
     (:freebsdx8664 "freebsdx8664")
     (:darwinx8664 "darwinx8664")
@@ -556,7 +550,6 @@
     (:solarisx8632 "solarisx86")
     (:freebsdx8632 "freebsdx8632")
     (:linuxarm "linuxarm")
-    (:darwinarm "darwinarm")
     (:androidarm "androidarm")
     (:darwinarm64 "darwinarm64")
     (:linuxarm64 "linuxarm64")))
@@ -569,7 +562,6 @@
 (defun peer-platform (&optional (target (backend-name *host-backend*)))
   (let* ((pairs '((:darwinppc32 . :darwinppc64)
                   (:linuxppc32 . :linuxppc64)
-                  (:darwinx8632 . :darwinx8664)
                   (:linuxx8632 . :linuxx8664)
                   (:win32 . :win64)
                   (:solarisx8632 . :solarisx8664)

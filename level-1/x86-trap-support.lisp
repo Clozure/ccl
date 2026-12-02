@@ -172,28 +172,6 @@
       15                                ;r15
       )))
 
-#+darwinx8632-target
-(progn
-  (defconstant gp-regs-offset 0)
-  (defmacro xp-gp-regs (xp)
-    `(pref ,xp :ucontext_t.uc_mcontext.__ss))
-  (defun xp-mxcsr (xp)
-    (pref xp :ucontext_t.uc_mcontext.__fs.__fpu_mxcsr))
-  (defmacro xp-xmm-regs (xp)
-    `(pref ,xp :ucontext_t.uc_mcontext.__fs.__fpu_xmm0))
-  (defconstant flags-register-offset 9)
-  (defconstant eip-register-offset 10)
-  (defparameter *encoded-gpr-to-indexed-gpr*
-    #(0					;eax
-      2					;ecx
-      3					;edx
-      1					;ebx
-      7					;esp
-      6					;ebp
-      5					;esi
-      4					;edi
-      )))
-
 #+linuxx8632-target
 (progn
   (defconstant gp-regs-offset 0)

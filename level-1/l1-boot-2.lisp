@@ -363,8 +363,6 @@ present and false otherwise. This variable shouldn't be set by user code.")
       (bin-load-provide "FFI-DARWINPPC64" "ffi-darwinppc64")
       #+(and ppc64-target linux-target)
       (bin-load-provide "FFI-LINUXPPC64" "ffi-linuxppc64")
-      #+(and x8632-target darwin-target)
-      (bin-load-provide "FFI-DARWINX8632" "ffi-darwinx8632")
       #+(and x8664-target linux-target)  
       (bin-load-provide "FFI-LINUXX8664" "ffi-linuxx8664")
       #+(and x8664-target darwin-target)  
@@ -387,8 +385,6 @@ present and false otherwise. This variable shouldn't be set by user code.")
       (bin-load-provide "FFI-LINUXARM" "ffi-linuxarm")
       #+(and arm-target android-target)
       (bin-load-provide "FFI-ANDROIDARM" "ffi-androidarm")
-      #+(and arm-target darwin-target)
-      (bin-load-provide "FFI-DARWINARM" "ffi-darwinarm")
       ;; The arm64 OS files (require "FFI-ARM64") for the shared AAPCS64
       ;; logic: load that fasl first so the require is satisfied without
       ;; falling back to .lisp source this early in the boot.

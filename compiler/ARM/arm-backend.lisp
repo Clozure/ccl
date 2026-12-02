@@ -226,31 +226,6 @@
 		:target-foreign-type-data nil
                 :target-arch arm::*arm-target-arch*))
 
-
-#+(or darwinarm-target (not arm-target))
-(defvar *darwinarm-backend*
-  (make-backend :lookup-opcode #'arm::lookup-arm-instruction
-		:lookup-macro #'false
-		:lap-opcodes arm::*arm-instruction-table*
-                :define-vinsn '%define-arm-vinsn
-                :platform-syscall-mask (logior platform-os-darwin platform-cpu-arm)                
-		:p2-dispatch *arm2-specials*
-		:p2-vinsn-templates *arm-vinsn-templates*
-		:p2-template-hash-name '*arm-vinsn-templates*
-		:p2-compile 'arm2-compile
-		:target-specific-features
-		'(:arm :arm-target :darwin-target :darwinarm-target :arm-target :32-bit-target :little-endian-target
-                  :unix :darwin)
-		:target-fasl-pathname (make-pathname :type "dafsl")
-		:target-platform (logior platform-word-size-32
-                                         platform-cpu-arm
-                                         platform-os-darwin)
-		:target-os :darwinarm
-		:name :darwinarm
-		:target-arch-name :arm
-		:target-foreign-type-data nil
-                :target-arch arm::*arm-target-arch*))
-
 #+(or androidarm-target (not arm-target))
 (defvar *androidarm-backend*
   (make-backend :lookup-opcode #'arm::lookup-arm-instruction
@@ -278,10 +253,6 @@
 #+(or linuxarm-target (not arm-target))
 (pushnew *linuxarm-backend* *known-arm-backends* :key #'backend-name)
 
-
-#+(or darwinarm-target (not arm-target))
-(pushnew *darwinarm-backend* *known-arm-backends* :key #'backend-name)
-
 #+(or androidarm-target (not arm-target))
 (pushnew *androidarm-backend* *known-arm-backends* :key #'backend-name)
 
@@ -307,23 +278,6 @@
       (let* ((name (backend-name backend))
              (ftd
               (case name
-                (:darwinarm
-                 (make-ftd :interface-db-directory "ccl:darwin-arm-headers;"
-			   :interface-package-name "ARM-DARWIN"
-                           :attributes '(:bits-per-word  32
-                                         :signed-char t
-                                         :struct-by-value t
-                                         :natural-alignment t
-                                         :prepend-underscore nil)
-                           :ff-call-expand-function
-                           (intern "EXPAND-FF-CALL" "ARM-DARWIN")
-			   :ff-call-struct-return-by-implicit-arg-function
-                           (intern "RECORD-TYPE-RETURNS-STRUCTURE-AS-FIRST-ARG"
-                                   "ARM-DARWIN")
-                           :callback-bindings-function
-                           (intern "GENERATE-CALLBACK-BINDINGS" "ARM-DARWIN")
-                           :callback-return-value-function
-                           (intern "GENERATE-CALLBACK-RETURN-VALUE" "ARM-DARWIN")))
                 (:linuxarm
                  (make-ftd :interface-db-directory "ccl:arm-headers;"
 			   :interface-package-name "ARM-LINUX"
@@ -364,7 +318,6 @@
 #-arm-target
 (progn
   (pushnew *linuxarm-backend* *known-backends* :key #'backend-name)
-  (pushnew *darwinarm-backend* *known-backends* :key #'backend-name)  
   (pushnew *androidarm-backend* *known-backends* :key #'backend-name))
 
 
