@@ -1,9 +1,5 @@
 /* SPDX-License-Identifier: Apache-2.0 */
 
-/*
- * Lisp backtrace for arm64.  (albt.c is the 32-bit ARM version.)
- */
-
 #include "lispdcmd.h"
 #include <dlfcn.h>
 
