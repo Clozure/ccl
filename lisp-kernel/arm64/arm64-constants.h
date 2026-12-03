@@ -615,6 +615,18 @@ typedef struct lisp_frame {
   LispObj savelr;
 } lisp_frame;
 
+typedef struct catch_frame {
+  LispObj header;
+  LispObj catch_tag;              /* unbound_marker => unwind-protect  */
+  LispObj link;                   /* previous catch frame              */
+  LispObj mvflag;
+  LispObj csp;                    /* saved control-stack lisp_frame    */
+  LispObj db_link;
+  LispObj regs[4];                /* save0..save3                      */
+  LispObj xframe;
+  LispObj nfp;
+} catch_frame;
+
 #include <stddef.h>
 #include <assert.h>
 

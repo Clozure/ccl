@@ -80,29 +80,6 @@ void signal_handler(int, siginfo_t *, ExceptionInformation *, TCR *, int);
 #define t_value (nil_value+t_offset)
 #endif
 
-/* ------------------------------------------------------------------ */
-/* PROPOSED C-side struct overlays (ratify with Matt; arm64-constants.h
- * has no C struct block yet).  lisp_frame moved to
- * platform-linuxarm64.h (albt.c needs it too).
- *
- * catch_frame, laid on the UNTAGGED uvector base (untag(tcr->catch_top);
- * header @0, first data slot @8: fulltag_misc = 4 + misc_data_offset = 4).
- * Field order: spentry-C-bind-catch-throw.s:165-177 _structf catch_frame
- * (PPC64 layout, regs[] sized to this design's nsaveregs = 4). */
-typedef struct catch_frame {
-  LispObj header;
-  LispObj catch_tag;              /* unbound_marker => unwind-protect  */
-  LispObj link;                   /* previous catch frame              */
-  LispObj mvflag;
-  LispObj csp;                    /* saved control-stack lisp_frame    */
-  LispObj db_link;
-  LispObj regs[4];                /* save0..save3                      */
-  LispObj xframe;
-  LispObj nfp;
-} catch_frame;
-
-/* Forward declarations (Matt's arm64-exceptions.h is empty; PPC keeps
- * these in ppc-exceptions.h). */
 OSStatus handle_error(ExceptionInformation *, unsigned, unsigned,
                       unsigned, pc);
 Boolean extend_tcr_tlb(TCR *, ExceptionInformation *, unsigned);
