@@ -1091,6 +1091,7 @@ _spentry(syscall)
         __(push %arg_y)
         __(push %arg_z)
         __(push %fn)
+	/* See the comment at this store in _SPffcall. */
 	__(movl %esp,rcontext(tcr.save_vsp))
 	__(movl %ebp,rcontext(tcr.save_ebp))
 	__(movl $TCR_STATE_FOREIGN,rcontext(tcr.valence))
@@ -1141,6 +1142,7 @@ _spentry(syscall2)
         __(push %arg_y)
         __(push %arg_z)
         __(push %fn)
+	/* See the comment at this store in _SPffcall. */
 	__(movl %esp,rcontext(tcr.save_vsp))
 	__(movl %ebp,rcontext(tcr.save_ebp))
 	__(movl $TCR_STATE_FOREIGN,rcontext(tcr.valence))
@@ -4490,6 +4492,21 @@ LocalLabelPrefix`'ffcall:
         __ifdef(`WIN32_ES_HACK')
          __(movl rcontext(tcr.linear),%ebx)
         __endif
+        /*
+         * This is a bit tricky.
+         *
+         * We save the lisp stack pointer (and frame pointer too)
+         * before switching to foreign valence, because once we have
+         * foreign valence, the only way the GC finds this thread's
+         * vstack is via save_vsp.
+         *
+         * If we take a signal before storing the new valence, the
+         * thread can potentially run lisp; callback_to_lisp uses
+         * save_vsp and save_ebp to give SPcallback a stack below its
+         * exception frame, so we count on callback_to_lisp to restore
+         * them to what we just stored here, since we reload esp/ebp
+         * from those TCR slots after the call returns.
+         */
 	__(movl %esp,rcontext(tcr.save_vsp))
 	__(movl %ebp,rcontext(tcr.save_ebp))
 	__(movl $TCR_STATE_FOREIGN,rcontext(tcr.valence))
@@ -4685,6 +4702,7 @@ _spentry(callback)
 	__(set_nargs(2))
 	__(jump_fname())
 __(tra(local_label(back_from_callback)))
+	/* See the comment at this store in _SPffcall. */
 	__(movl %esp,rcontext(tcr.save_vsp))
 	__(movl %ebp,rcontext(tcr.save_ebp))
 	__(movl $TCR_STATE_FOREIGN,rcontext(tcr.valence))

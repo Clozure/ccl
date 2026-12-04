@@ -4237,6 +4237,21 @@ LocalLabelPrefix`'ffcall:
 	__(push %temp5)
 	__(push %temp4)
 	__(push %temp3)       /* 10 or 11 registers pushed after %rbp */
+        /*
+         * This is a bit tricky.
+         *
+         * We save the lisp stack pointer (and frame pointer too)
+         * before switching to foreign valence, because once we have
+         * foreign valence, the only way the GC finds this thread's
+         * vstack is via save_vsp.
+         *
+         * If we take a signal before storing the new valence, the
+         * thread can potentially run lisp; callback_to_lisp uses
+         * save_vsp and save_rbp to give SPcallback a stack below its
+         * exception frame, so we count on callback_to_lisp to restore
+         * them to what we just stored here, since we reload rsp/rbp
+         * from those TCR slots after the call returns.
+         */
 	__(movq %rsp,rcontext(tcr.save_vsp))
         __(movq %rbp,rcontext(tcr.save_rbp))
 	__(movq $TCR_STATE_FOREIGN,rcontext(tcr.valence))
@@ -4449,6 +4464,7 @@ LocalLabelPrefix`'ffcall_return_registers:
 	__(push %temp3)
         __(movq macptr.address(%arg_y),%csave0)  /* %rbx non-volatile */
 	__(push %fn)
+	/* See the comment at this store in _SPffcall. */
 	__(movq %rsp,rcontext(tcr.save_vsp))
         __(movq %rbp,rcontext(tcr.save_rbp))
 	__(movq $TCR_STATE_FOREIGN,rcontext(tcr.valence))
@@ -4634,6 +4650,7 @@ _spentry(syscall)
 	__(push %temp4)
 	__(push %temp3)
 	__(push %fn)
+	/* See the comment at this store in _SPffcall. */
 	__(movq %rsp,rcontext(tcr.save_vsp))
         __(movq %rbp,rcontext(tcr.save_rbp))
 	__(movq $TCR_STATE_FOREIGN,rcontext(tcr.valence))
@@ -4898,6 +4915,8 @@ _spentry(callback)
         __(push %ra0)
 	__(jump_fname())
 __(tra(local_label(back_from_callback)))
+	/* As in _SPffcall (see the comment there), but the window
+	   ends when we switch to the foreign stack below. */
 	__(movq %rsp,rcontext(tcr.save_vsp))
         __(movq %rbp,rcontext(tcr.save_rbp))
         __(movq rcontext(tcr.foreign_sp),%rsp)

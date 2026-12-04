@@ -732,9 +732,12 @@ callback_to_lisp (TCR * tcr, LispObj callback_macptr, ExceptionInformation *xp,
   tcr->unboxed0 = saved_unboxed0;
   tcr->unboxed1 = saved_unboxed1;
 #endif
-  /* The ff-call, syscall and callback subprims load the lisp stack
-     and frame pointers from these fields.  Give them back the values
-     they had on entry. */
+  /* We pointed save_vsp and save_fp below the exception callback
+     frame.  The ff-call, syscall and callback subprims store these
+     fields a few instructions before leaving lisp, and reload the
+     lisp stack and frame pointers from them on the way back.  A
+     signal taken in between brings us here while those values are
+     live, so give them back the values they had on entry. */
   tcr->save_vsp = old_save_vsp;
   tcr->save_fp = old_save_fp;
   set_mxcsr(old_mxcsr);
