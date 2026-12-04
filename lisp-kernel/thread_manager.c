@@ -1312,6 +1312,7 @@ free_tcr_extra_segment(TCR *tcr)
 
 #ifdef SOLARIS
 #include <sys/sysi86.h>
+#include <fcntl.h>
 
 bitvector ldt_entries_in_use = NULL;
 pthread_mutex_t ldt_lock = PTHREAD_MUTEX_INITIALIZER;  /* simple, non-recursive mutex */
