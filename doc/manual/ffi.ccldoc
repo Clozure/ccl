@@ -2382,6 +2382,9 @@ calling {code free()}.")
 	  returned pointer to it can therefore be passed safely to
 	  foreign code.
 
+          The function returns three values: {param vector}, {param macptr},
+          and {param size}, as described below.
+
 	  The vector must be explicitly deallocated with
 	  {function dispose-heap-ivector}."
       (defsection "Values"
@@ -2392,10 +2395,13 @@ calling {code free()}.")
 		      ")
 	  (item "{param vector}" ccldoc::=> "A lisp vector.  The initial contents are
 		      undefined.")
-	  (item "{param mactpr}" ccldoc::=> "A pointer to the first byte of data stored
+	  (item "{param macptr}" ccldoc::=> "A pointer to the first byte of data stored
 		      in the vector.
 		      ")
 	  (item "{param size}" ccldoc::=> "The size of the returned vector in octets.
+		      This may include padding that precedes the first
+		      element, so it can be larger than the size of the
+		      data that the {param macptr} points to.
 		      "))))
 
     (definition (:macro ccl::make-gcable-record) "make-gcable-record typespec &rest initforms" nil
