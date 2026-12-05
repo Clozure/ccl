@@ -164,7 +164,10 @@
 (define-x8632-vinsn misc-ref-c-complex-single-float  (((dest :complex-single-float))
                                                        ((v :lisp)
                                                         (idx :s32const)))
-  (movq (:@ (:apply + x8632::complex-single-float.realpart (:apply ash idx x8632::word-shift)) (:%l v)) (:%xmm dest)))
+  ;; 8-byte elements
+  (movq (:@ (:apply + x8632::complex-single-float.realpart (:apply ash idx 3))
+            (:%l v))
+        (:%xmm dest)))
 
 (define-x8632-vinsn misc-ref-complex-double-float  (((dest :complex-double-float))
                                                     ((v :lisp)
