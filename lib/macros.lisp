@@ -3380,7 +3380,10 @@ after the BODY exits.)  IVECTOR should be a (SIMPLE-ARRAY (*)) whose
 element-type is numeric."
   (let* ((v (gensym)))
     `(let* ((,v ,ivector))
-       (unless (typep ,v 'ivector) (report-bad-arg ,v 'ivector))
+       ;; IVECTOR is a built-in class, and the type system thinks it is
+       ;; disjoint from the vector types, so test it separately.
+       (unless (and (typep ,v 'ivector) (typep ,v '(simple-array * (*))))
+         (report-bad-arg ,v '(and ivector (simple-array * (*)))))
        (without-gcing
          (with-macptrs ((,ptr))
            (%vect-data-to-macptr ,v ,ptr)
