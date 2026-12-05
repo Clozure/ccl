@@ -247,29 +247,7 @@
   (require-type element-count `(unsigned-byte ,(- target::nbits-in-word
 						  target::num-subtag-bits)))
   (let* ((subtag (ccl::element-type-subtype element-type)))
-    (unless
-        #+ppc32-target
-        (= (logand subtag ppc32::fulltagmask)
-               ppc32::fulltag-immheader)
-        #+ppc64-target
-        (= (logand subtag ppc64::lowtagmask)
-           ppc64::lowtag-immheader)
-        #+x8632-target
-        (= (logand subtag x8632::fulltagmask)
-	   x8632::fulltag-immheader)
-        #+x8664-target
-        (logbitp (the (mod 16) (logand subtag x8664::fulltagmask))
-                 (logior (ash 1 x8664::fulltag-immheader-0)
-                         (ash 1 x8664::fulltag-immheader-1)
-                         (ash 1 x8664::fulltag-immheader-2)))
-        #+arm-target
-        (= (logand subtag arm::fulltagmask)
-           arm::fulltag-immheader)
-        #+arm64-target
-        (logbitp (the (mod 16) (logand subtag arm64::fulltagmask))
-                 (logior (ash 1 arm64::fulltag-immheader-0)
-                         (ash 1 arm64::fulltag-immheader-1)
-                         (ash 1 arm64::fulltag-immheader-2)))
+    (unless (ccl::ivector-subtag-p subtag)
       (error "~s is not an ivector subtype." element-type))
     (let* ((size-in-octets (ccl::subtag-bytes subtag element-count)))
       (multiple-value-bind (vector pointer)

@@ -216,19 +216,22 @@
 
 (setf (type-predicate 'gvector) 'gvectorp)
 
-(defun ivectorp (x)
+(defun ivector-subtag-p (subtag)
+  (declare (fixnum subtag))
   #+(or ppc32-target x8632-target arm-target)
-  (= (the fixnum (logand (the fixnum (typecode x)) target::fulltagmask))
+  (= (the fixnum (logand subtag target::fulltagmask))
      target::fulltag-immheader)
   #+ppc64-target
-  (= (the fixnum (logand (the fixnum (typecode x)) ppc64::lowtagmask)) ppc64::lowtag-immheader)
+  (= (the fixnum (logand subtag ppc64::lowtagmask)) ppc64::lowtag-immheader)
   #+(or x8664-target arm64-target)
-  (let* ((fulltag (logand (the fixnum (typecode x)) target::fulltagmask)))
+  (let* ((fulltag (logand subtag target::fulltagmask)))
     (declare (fixnum fulltag))
     (or (= fulltag target::fulltag-immheader-0)
         (= fulltag target::fulltag-immheader-1)
-        (= fulltag target::fulltag-immheader-2)))
-  )
+        (= fulltag target::fulltag-immheader-2))))
+
+(defun ivectorp (x)
+  (ivector-subtag-p (typecode x)))
 
 (setf (type-predicate 'ivector) 'ivectorp)
 

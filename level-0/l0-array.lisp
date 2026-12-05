@@ -826,7 +826,7 @@ minimum number of elements to add if it must be extended."
 #+(or ppc32-target arm-target)
 (defun subtag-bytes (subtag element-count)
   (declare (fixnum subtag element-count))
-  (unless (= #.target::fulltag-immheader (logand subtag #.target::fulltagmask))
+  (unless (ivector-subtag-p subtag)
     (error "Not an ivector subtag: ~s" subtag))
   (let* ((element-bit-shift
           (if (<= subtag target::max-32-bit-ivector-subtag)
@@ -852,7 +852,7 @@ minimum number of elements to add if it must be extended."
 #+ppc64-target
 (defun subtag-bytes (subtag element-count)
   (declare (fixnum subtag element-count))
-  (unless (= ppc64::lowtag-immheader (logand subtag ppc64::lowtagmask))
+  (unless (ivector-subtag-p subtag)
     (error "Not an ivector subtag: ~s" subtag))
   (let* ((ivector-class (logand subtag ppc64::fulltagmask))
          (element-bit-shift
@@ -872,7 +872,7 @@ minimum number of elements to add if it must be extended."
 #+x8632-target
 (defun subtag-bytes (subtag element-count)
   (declare (fixnum subtag element-count))
-  (unless (= #.x8632::fulltag-immheader (logand subtag #.x8632::fulltagmask))
+  (unless (ivector-subtag-p subtag)
     (error "Not an ivector subtag: ~s" subtag))
   (let* ((element-bit-shift
           (if (<= subtag x8632::max-32-bit-ivector-subtag)
@@ -898,10 +898,7 @@ minimum number of elements to add if it must be extended."
 #+x8664-target
 (defun subtag-bytes (subtag element-count)
   (declare (fixnum subtag element-count))
-  (unless (logbitp (the (mod 16) (logand subtag x8664::fulltagmask))
-                   (logior (ash 1 x8664::fulltag-immheader-0)
-                           (ash 1 x8664::fulltag-immheader-1)
-                           (ash 1 x8664::fulltag-immheader-2)))
+  (unless (ivector-subtag-p subtag)
     (error "Not an ivector subtag: ~s" subtag))
   (let* ((ivector-class (logand subtag x8664::fulltagmask))
          (element-bit-shift
@@ -925,10 +922,7 @@ minimum number of elements to add if it must be extended."
 #+arm64-target
 (defun subtag-bytes (subtag element-count)
   (declare (fixnum subtag element-count))
-  (unless (logbitp (the (mod 16) (logand subtag arm64::fulltagmask))
-                   (logior (ash 1 arm64::fulltag-immheader-0)
-                           (ash 1 arm64::fulltag-immheader-1)
-                           (ash 1 arm64::fulltag-immheader-2)))
+  (unless (ivector-subtag-p subtag)
     (error "Not an ivector subtag: ~s" subtag))
   (let* ((ivector-class (logand subtag arm64::fulltagmask))
          (element-bit-shift
