@@ -1296,6 +1296,7 @@ Will differ from *compiling-file* during an INCLUDE")
         ((#.arm64::tag-single-float
           #.arm64::tag-imm))
         (t
+         ;; replace with ivectorp in next release past 1.14
          (if
            #+ppc32-target
            (= (the fixnum (logand type-code ppc32::full-tag-mask)) ppc32::fulltag-immheader)

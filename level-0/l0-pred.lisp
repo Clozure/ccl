@@ -231,6 +231,12 @@
         (= fulltag target::fulltag-immheader-2))))
 
 (defun ivectorp (x)
+  ;; On x8664, the typecode of something that isn't a uvector is its
+  ;; lisptag, and tag-function is the same as fulltag-immheader-0.
+  #+x8664-target
+  (and (= (the fixnum (fulltag x)) x8664::fulltag-misc)
+       (ivector-subtag-p (typecode x)))
+  #-x8664-target
   (ivector-subtag-p (typecode x)))
 
 (setf (type-predicate 'ivector) 'ivectorp)
