@@ -793,7 +793,14 @@
 
 
 (defx86lapfunction %vect-data-to-macptr ((vect arg_y) (ptr arg_z))
+  (cmpb ($ x8664::subtag-complex-double-float-vector)
+        (@ x8664::misc-subtag-offset (% vect)))
+  (je @cdfloat)
   (lea (@ x8664::misc-data-offset (% vect)) (% imm0))
+  (jmp @common)
+  @cdfloat
+  (lea (@ x8664::misc-complex-dfloat-offset (% vect)) (% imm0))
+  @common
   (movq (% imm0) (@ x8664::macptr.address (% ptr)))
   (single-value-return))
 

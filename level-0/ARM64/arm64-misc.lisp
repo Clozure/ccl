@@ -603,15 +603,19 @@
   (stur imm0 (:@ ptr (:$ arm64::macptr.address)))  ; ppc:890 (str→stur)
   (ret))                                          ; ppc:891
 
-;;; =====================================================================
-;;; %vect-data-to-macptr — ppc:913 (#+ppc64-target; ppc32 twin @894 SKIP)
-;;; =====================================================================
-;;; Promotion fix vs the wave-5 draft: la with negative misc-data-offset
-;;; → sub (the ratified idiom; add with a negative imm does not encode).
 (defarm64lapfunction %vect-data-to-macptr ((vect arg_y) (ptr arg_z))
-  (sub imm0 vect (:$ (- arm64::misc-data-offset))) ; ppc:914 (la → sub)
-  (stur imm0 (:@ ptr (:$ arm64::macptr.address)))  ; ppc:915 (std → stur)
-  (ret))                                          ; ppc:916
+  (ldurb (:w imm0) (:@ vect (:$ arm64::misc-subtag-offset)))
+  ;; Have to use sub because misc-data-offset is negative, and
+  ;; an aimm12 operand is unsigned.
+  (sub imm1 vect (:$ (- arm64::misc-data-offset)))
+  (cmp imm0 (:$ arm64::subtag-complex-double-float-vector))
+  (b.ne @store)
+  ;; Skip the pad word that 16-byte-aligns the elements.
+  (add imm1 imm1 (:$ (- arm64::misc-complex-dfloat-offset
+                        arm64::misc-data-offset)))
+  @store
+  (stur imm1 (:@ ptr (:$ arm64::macptr.address)))
+  (ret))
 
 ;;; =====================================================================
 ;;; %misc-address-fixnum / %ivector-from-macptr — ppc:850 / :928

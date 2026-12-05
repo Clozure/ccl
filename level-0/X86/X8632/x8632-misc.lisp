@@ -731,6 +731,12 @@
   (je @dfloat)
   (cmpb ($ x8632::subtag-double-float) (@ x8632::misc-subtag-offset (% vect)))
   (je @dfloat)
+  (cmpb ($ x8632::subtag-complex-single-float-vector)
+        (@ x8632::misc-subtag-offset (% vect)))
+  (je @dfloat)
+  (cmpb ($ x8632::subtag-complex-double-float-vector)
+        (@ x8632::misc-subtag-offset (% vect)))
+  (je @dfloat)
   (lea (@ x8632::misc-data-offset (% vect)) (% imm0))
   (jmp @common)
   @dfloat

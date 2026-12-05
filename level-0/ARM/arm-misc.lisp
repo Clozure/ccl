@@ -1062,12 +1062,14 @@
 
 (defarmlapfunction %vect-data-to-macptr ((vect arg_y) (ptr arg_z))
   ;; put address of vect data in macptr.  For all vector types
-  ;; other than DOUBLE-FLOAT (or vectors thereof), the first byte
-  ;; of data is at ARM::MISC-DATA-OFFSET; for the double-float
-  ;; types, it's at ARM::MISC-DFLOAT-OFFSET.
+  ;; other than DOUBLE-FLOAT (or vectors thereof) and complex float
+  ;; vectors, the first byte of data is at ARM::MISC-DATA-OFFSET;
+  ;; for those, it's at ARM::MISC-DFLOAT-OFFSET.
   (extract-subtag imm0 vect)
   (cmp imm0 (:$ arm::subtag-double-float-vector))
   (cmpne imm0 (:$ arm::subtag-double-float))
+  (cmpne imm0 (:$ arm::subtag-complex-single-float-vector))
+  (cmpne imm0 (:$ arm::subtag-complex-double-float-vector))
   (addne temp0 vect (:$ arm::misc-data-offset))
   (addeq temp0 vect (:$ arm::misc-dfloat-offset))
   (str temp0 (:@ arg_z (:$ arm::macptr.address)))
