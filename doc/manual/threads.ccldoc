@@ -485,8 +485,9 @@ Type :? for other options.
       make its best guess, the handler first checks whether the value
       of {code ccl:*interactive-abort-process*} is a
       thread, and, if so, uses it.  If that fails, it chooses the
-      thread which currently "owns" the default terminal input stream;
-      see .
+      thread which currently "owns" the default terminal input stream.
+      Background processes can use {code with-terminal-input} to request
+      that ownership explicitly.
 
       In the bleeding-edge version of the Cocoa support which is
       based on Hemlock, an Emacs-like editor, each editor window has a
