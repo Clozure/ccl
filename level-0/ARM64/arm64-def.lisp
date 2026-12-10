@@ -745,33 +745,19 @@
   (mov tsp new-tsp)                     ; ppc:224
   (ret))                                ; ppc:225
 
-;;; =====================================================================
-;;; %code-vector-pc — ppc:327 (promoted from the def draft; demand:
-;;; 16m17 arm64-trap-support return-address-offset — xcmain/%xerr-disp
-;;; fake-frame construction).
-;;; =====================================================================
 ;;; Returns the boxed byte-offset of *pcptr's value within code-vector,
-;;; or nil if the PC is outside it.  loc-pc -> imm2; the nil move is
-;;; NZCV-safe between cmp and b.hs.  32-bit code elements, so
-;;; header-size << 2 = byte size (as PPC64's slri 2, ppc:334).
+;;; or nil if the PC is outside it.
 (defarm64lapfunction %code-vector-pc ((code-vector arg_y) (pcptr arg_z))
-  (macptr-ptr imm0 pcptr)               ; ppc:328
-  (ldr imm2 (:@ imm0 (:$ 0)))           ; ppc:329 (ldr loc-pc 0 imm0)
-  (sub imm0 imm2 code-vector)           ; ppc:330
-  ;; ppc:331 (subi imm0 imm0 misc-data-offset).  misc-data-offset is
-  ;; NEGATIVE here (-4: fulltag-misc 12, arm64-arch.lisp:268), so
-  ;; subtracting it is an add of the positive constant — the assembler
-  ;; refuses negative immediates (neg-imm drift class, 16m5).
+  (macptr-ptr imm0 pcptr)
+  (ldr imm2 (:@ imm0 (:$ 0)))
+  (sub imm0 imm2 code-vector)
   (add imm0 imm0 (:$ (- arm64::misc-data-offset)))
-  (getvheader imm1 code-vector)         ; ppc:332
-  (header-size imm1 imm1)               ; ppc:333
-  (lsl imm1 imm1 (:$ 2))                ; ppc:334 slri — 32-bit code elements
-  (cmp imm0 imm1)                       ; ppc:335 cmplr (unsigned)
-  (mov arg_z rnil)                      ; ppc:336 (li — NZCV-safe)
-  (b.hs @ret)                           ; ppc:337 (bgelr)
-  (box-fixnum arg_z imm0)               ; ppc:338
-  @ret
-  (ret))                                ; ppc:339
+  (getvheader imm1 code-vector)
+  (header-size imm1 imm1)
+  (box-fixnum arg_z imm0)
+  (cmp imm0 (imm1 :lsl 2))              ;4-byte instructions
+  (csel arg_z arg_z rnil (:? lo))
+  (ret))
 
 ;;; =====================================================================
 ;;; Frame-walk / catch-top set — ppc:236/241/270/289 (promoted from
