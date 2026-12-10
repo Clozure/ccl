@@ -2992,6 +2992,7 @@
              (n (ash size (- 6))))
         (logior (ash n 12) (ash immr 6) (ldb (byte 6 0) imms))))))
 
+#-arm64-target
 (defun encode-logical-immediate (n)
   "Return a 13 bit encoding of n, or NIL if it can't be encoded.  N may be
    written signed (e.g. -16 for the mask #xfffffffffffffff0) or unsigned; it
@@ -3002,6 +3003,72 @@
       (unless (or (zerop u64)           ;can't encode all zeros...
                   (zerop u64-inverted)) ;...or all ones
         (%encode-logical-immediate u64)))))
+
+;;; The same thing, just in arm64 LAP.
+#+arm64-target
+(ccl::defarm64lapfunction encode-logical-immediate ((n arg_z))
+  "Return a 13 bit encoding of n, or NIL if it can't be encoded.  N may be
+   written signed (e.g. -16 for the mask #xfffffffffffffff0) or unsigned; it
+   just has to fit 64 bits one way or the other."
+  (check-nargs 1)
+  ;; Get the 64 bits of n into imm0, or return nil if n is not a
+  ;; (signed-byte 64) or (unsigned-byte 64).
+  (tst n (:$ arm64::tagmask))
+  (b.ne @not-fixnum)
+  (unbox-fixnum imm0 n)
+  (b @got)
+  @not-fixnum
+  (extract-fulltag imm1 n)
+  (cmp imm1 (:$ arm64::fulltag-misc))
+  (b.ne @nil)
+  ;; Maybe a suitably-sized bignum?
+  (getvheader imm1 n)
+  (cmp imm1 (:$ arm64::two-digit-bignum-header))
+  (b.eq @two-digits)
+  (cmp imm1 (:$ arm64::three-digit-bignum-header))
+  (b.ne @nil)
+  (ldr wimm1 (:@ n (:$ (+ arm64::misc-data-offset 8))))
+  (cbnz wimm1 @nil)                     ;3rd digit must be 0
+  @two-digits
+  (ldur imm0 (:@ n (:$ arm64::misc-data-offset)))
+  @got
+  ;; imm0 = x.  Can't encode all zeros or all ones.
+  (cbz imm0 @nil)
+  (adds imm1 imm0 (:$ 1))               ;wraps to 0 if all ones
+  (b.eq @nil)
+  ;; rotation = ctz(x & (x + 1))
+  (and imm1 imm1 imm0)
+  (rbit imm1 imm1)
+  (clz imm1 imm1)                       ;rotation
+  (ror imm2 imm0 imm1)                  ;normalized
+  (clz imm3 imm2)                       ;zeros
+  ;; normalized ends in a one, so after rbit the sign bit is 1 and
+  ;; cls counts the rest of that run of ones.
+  (rbit imm4 imm2)
+  (cls imm4 imm4)                       ;ones - 1
+  (add imm3 imm3 imm4)                  ;size - 1
+  (add imm2 imm3 (:$ 1))                ;size
+  ;; immr = -rotation & (size - 1)
+  (neg imm1 imm1)
+  (and imm1 imm1 imm3)
+  ;; Is x a repeating pattern of size bits?
+  (ror imm3 imm0 imm2)
+  (cmp imm3 imm0)
+  (b.ne @nil)
+  ;; imms = (-(size << 1) | (ones - 1)) & #x3f
+  (neg imm3 (imm2 :lsl 1))
+  (orr imm3 imm3 imm4)
+  (and imm3 imm3 (:$ #x3f))
+  ;; N = size >> 6
+  (lsr imm2 imm2 (:$ 6))
+  ;; N:immr:imms
+  (orr imm3 imm3 (imm1 :lsl 6))
+  (orr imm3 imm3 (imm2 :lsl 12))
+  (box-fixnum arg_z imm3)
+  (ret)
+  @nil
+  (mov arg_z rnil)
+  (ret))
 
 (defun encode-logical-immediate-32 (n)
   "Return a 13-bit encoding of the 32-bit bitmask n, or nil if it can't
