@@ -359,21 +359,11 @@
   (box-fixnum arg_z imm0)                         ; ppc:278 (shift-in tag)
   (ret))                                          ; ppc:279
 
-;;; =====================================================================
-;;; macptr->fixnum — from ppc64-bignum.lisp:281
-;;; =====================================================================
-;;; If the macptr's address is 8-aligned it IS a fixnum on this tag
-;;; scheme (tag-fixnum=0, tagmask=7 — same trick as PPC64); else NIL.
-;;; (The x86:287 twin skips the alignment check; PPC's checked shape is
-;;; the safe one — kept.)
+;;; Return ptr's address as a fixnum.  The caller promises that the
+;;; address is 8-byte aligned (as on x86-64).
 (defarm64lapfunction macptr->fixnum ((ptr arg_z))
-  (macptr-ptr imm0 ptr)                           ; ppc:282
-  (ands imm1 imm0 (:$ arm64::tagmask))            ; ppc:283 andi. 7
-  (mov arg_z rnil)                                ; ppc:284 li nil (flag-safe)
-  (b.ne @done)                                    ; ppc:285
-  (mov arg_z imm0)                                ; ppc:286 aligned address = fixnum
-  @done
-  (ret))                                          ; ppc:288
+  (macptr-ptr arg_z ptr)
+  (ret))
 
 ;;; =====================================================================
 ;;; fix-digit-logand — from ppc64-bignum.lisp:290 (index 0)
