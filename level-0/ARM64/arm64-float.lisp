@@ -628,25 +628,17 @@ the double-float coercion those do would be wrong here."
           (uvref f arm64::double-float.val-low-cell) low)
     f))
 
-;;; from ppc-float.lisp:632 (unguarded)
-;;; PPC signed-compares the 32-bit high word; the sign is bit 63 of the
-;;; 64-bit value — tbz on the single ldur (catches -0.0, as PPC does).
 (defarm64lapfunction %double-float-sign ((n arg_z))
   (ldur imm0 (:@ n (:$ arm64::double-float.value)))
-  (mov arg_z rnil)
-  (tbz imm0 (:$ 63) @done)
-  (add arg_z rnil (:$ arm64::t-offset))
-  @done
+  (add imm1 rnil (:$ arm64::t-offset))
+  (cmp imm0 (:$ 0))
+  (csel arg_z imm1 rnil (:? lt))
   (ret))
 
-;;; from ppc-float.lisp:640 (unguarded; ppc64 body arm srdi-32 =
-;;; his get-single-float-bits); sign = bit 31 of the payload.
 (defarm64lapfunction %short-float-sign ((n arg_z))
-  (get-single-float-bits imm0 n)
-  (mov arg_z rnil)
-  (tbz imm0 (:$ 31) @done)
-  (add arg_z rnil (:$ arm64::t-offset))
-  @done
+  (add imm0 rnil (:$ arm64::t-offset))
+  (cmp n (:$ 0))
+  (csel arg_z imm0 rnil (:? lt))
   (ret))
 
 ;;; from ppc-float.lisp:657 (#+64-bit-target %single-float-sqrt; the
