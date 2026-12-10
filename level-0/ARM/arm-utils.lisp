@@ -59,29 +59,6 @@
   (ldr arg_z (:@ arg_z (:$ arm::area.succ)))
   (bx lr))
 
-  
-(defarmlapfunction %object-in-stack-area-p ((object arg_y) (area arg_z))
-  (ldr imm0 (:@ area (:$ arm::area.active)))
-  (ldr imm1 (:@ area (:$ arm::area.high)))
-  (mov arg_z (:$ arm::nil-value))
-  (cmp object imm0)
-  (bxlo lr)
-  (cmp object imm1)
-  (bxhs lr)
-  (add arg_z arg_z (:$ arm::t-offset))
-  (bx lr))
-
-(defarmlapfunction %object-in-heap-area-p ((object arg_y) (area arg_z))
-  (ldr imm0 (:@ area (:$ arm::area.low)))
-  (ldr imm1 (:@ area (:$ arm::area.active)))
-  (mov arg_z (:$ arm::nil-value))
-  (cmp object imm0)
-  (bxlo lr)
-  (cmp object imm1)
-  (bxhs lr)
-  (add arg_z arg_z (:$ arm::t-offset))
-  (bx lr))
-
 
 (defarmlapfunction walk-static-area ((a arg_y) (f arg_z))
   (let ((fun temp0)

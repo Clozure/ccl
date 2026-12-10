@@ -83,29 +83,6 @@
   (ldr arg_z target::area.succ arg_z)
   (blr))
 
-  
-(defppclapfunction %object-in-stack-area-p ((object arg_y) (area arg_z))
-  (ldr imm0 target::area.active area)
-  (cmplr cr0 object imm0)
-  (ldr imm1 target::area.high area)
-  (cmplr cr1 object imm1)
-  (li arg_z nil)
-  (bltlr cr0)
-  (bgelr cr1)
-  (la arg_z target::t-offset arg_z)
-  (blr))
-
-(defppclapfunction %object-in-heap-area-p ((object arg_y) (area arg_z))
-  (ldr imm0 target::area.low area)
-  (cmplr cr0 object imm0)
-  (ldr imm1 target::area.active area)
-  (cmplr cr1 object imm1)
-  (li arg_z nil)
-  (bltlr cr0)
-  (bgelr cr1)
-  (la arg_z target::t-offset arg_z)
-  (blr))
-
 
 #+ppc32-target
 (defppclapfunction walk-static-area ((a arg_y) (f arg_z))

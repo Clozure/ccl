@@ -63,29 +63,6 @@
   (movq (@ x8664::area.succ (% arg_z)) (% arg_z))
   (single-value-return))
 
-  
-(defx86lapfunction %object-in-stack-area-p ((object arg_y) (area arg_z))
-  (movq (@ x8664::area.active (% area)) (% imm0))
-  (movq (@ x8664::area.high (% area)) (% imm1))
-  (rcmp (% object) (% imm0))
-  (movq ($ nil) (% arg_z))
-  (movq ($ t) (% imm0))
-  (jb @done)
-  (rcmp (% object) (% imm1))
-  (cmovbq (% imm0) (% arg_z))
-  @done
-  (single-value-return))
-
-(defx86lapfunction %object-in-heap-area-p ((object arg_y) (area arg_z))
-  (rcmp (% object) (@ x8664::area.low (% area)))
-  (setae (%b imm0))
-  (rcmp (% object) (@ x8664::area.active (% area)))
-  (setb (%b imm1))
-  (andb (% imm1.b) (% imm0.b))
-  (andl ($ x8664::t-offset) (%l imm0))
-  (lea (@ (target-nil-value) (% imm0)) (% arg_z))
-  (single-value-return))
-
 
 
 

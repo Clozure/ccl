@@ -592,42 +592,6 @@
 ;;; arg_z directly (:627-628, :635), which is why those two do not set it.
 
 ;;; =====================================================================
-;;; %object-in-stack-area-p / %object-in-heap-area-p — ppc:87 / :98
-;;; =====================================================================
-;;; ARM64-DEVIATION (idiom only, identical predicate): PPC keeps TWO compares
-;;; live at once, on cr0 and cr1, and resolves them with two conditional
-;;; returns.  AArch64 has a single NZCV, so the compares are resolved in
-;;; sequence.  Both compares are UNSIGNED on PPC (cmplr), so bltlr is b.lo and
-;;; bgelr is b.hs.  The NIL default is loaded BEFORE the first compare, since
-;;; `mov' of rnil would otherwise have to sit between a compare and its branch.
-;;; A stack area grows down, so its live range is [active, high); a heap area
-;;; grows up, so its live range is [low, active) — that asymmetry is the only
-;;; difference between the two functions.
-(defarm64lapfunction %object-in-stack-area-p ((object arg_y) (area arg_z))
-  (ldr imm0 (:@ area (:$ arm64::area.active)))  ; ppc:88
-  (ldr imm1 (:@ area (:$ arm64::area.high)))    ; ppc:90
-  (mov arg_z rnil)                              ; ppc:92 (li arg_z nil)
-  (cmp object imm0)                             ; ppc:89 (cmplr cr0 — unsigned)
-  (b.lo @ret)                                   ; ppc:93 (bltlr cr0)
-  (cmp object imm1)                             ; ppc:91 (cmplr cr1 — unsigned)
-  (b.hs @ret)                                   ; ppc:94 (bgelr cr1)
-  (add arg_z rnil (:$ arm64::t-offset))         ; ppc:95 (la t-offset arg_z)
-  @ret
-  (ret))                                        ; ppc:96
-
-(defarm64lapfunction %object-in-heap-area-p ((object arg_y) (area arg_z))
-  (ldr imm0 (:@ area (:$ arm64::area.low)))     ; ppc:99
-  (ldr imm1 (:@ area (:$ arm64::area.active)))  ; ppc:101
-  (mov arg_z rnil)                              ; ppc:103 (li arg_z nil)
-  (cmp object imm0)                             ; ppc:100 (cmplr cr0)
-  (b.lo @ret)                                   ; ppc:104 (bltlr cr0)
-  (cmp object imm1)                             ; ppc:102 (cmplr cr1)
-  (b.hs @ret)                                   ; ppc:105 (bgelr cr1)
-  (add arg_z rnil (:$ arm64::t-offset))         ; ppc:106 (la t-offset arg_z)
-  @ret
-  (ret))                                        ; ppc:107
-
-;;; =====================================================================
 ;;; full-gccount — ppc:498
 ;;; =====================================================================
 ;;; ARM64-DEVIATION (idiom only): PPC's (if :eq …) selects between two loads.

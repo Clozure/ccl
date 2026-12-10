@@ -57,28 +57,6 @@
   (movl (@ x8632::area.succ (% arg_z)) (% arg_z))
   (single-value-return))
 
-(defx8632lapfunction %object-in-stack-area-p ((object arg_y) (area arg_z))
-  (rcmp (% object) (@ x8632::area.active (% area)))
-  (movl ($ nil) (% temp0))
-  (movl ($ t) (% imm0))
-  (jb @done)
-  (rcmp (% object) (@ x8632::area.high (% area)))
-  (cmovbl (% imm0) (% temp0))
-  @done
-  (movl (% temp0) (% arg_z))
-  (single-value-return))
-
-(defx8632lapfunction %object-in-heap-area-p ((object arg_y) (area arg_z))
-  (rcmp (% object) (@ x8632::area.low (% area)))
-  (movl ($ nil) (% temp0))
-  (movl ($ t) (% imm0))
-  (jb @done)
-  (rcmp (% object) (@ x8632::area.active (% area)))
-  (cmovbl (% imm0) (% temp0))
-  @done
-  (movl (% temp0) (% arg_z))
-  (single-value-return))
-
 ;;; In these heap-walking functions, all other threads should be
 ;;; suspended; the only consing that should happen is any consing
 ;;; that the function (the "f" argument) does when we call it.
