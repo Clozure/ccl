@@ -212,7 +212,8 @@
                                    (= (the double-float x) (the double-float dy))))
                     (fixnum (eq 0 (fixnum-dfloat-compare  y x)))
                     (bignum (eq 0 (bignum-dfloat-compare y x)))
-                    (ratio (= (rational x) y))
+                    (ratio (and (not (%double-float-nan-p x))
+                                (= (rational x) y)))
                     (complex (and (zerop (%imagpart y)) (= x (%realpart y))))))
     (short-float (number-case y
                    (short-float (= (the short-float x) (the short-float y)))
@@ -220,7 +221,8 @@
                                    (= (the double-float dx) (the double-float y))))
                    (fixnum (eq 0 (fixnum-sfloat-compare y x)))
                    (bignum (eq 0 (bignum-sfloat-compare y x)))
-                   (ratio (= (rational x) y))
+                   (ratio (and (not (%short-float-nan-p x))
+                               (= (rational x) y)))
                    (complex (and (zerop (%imagpart y)) (= x (%realpart y))))))
     (bignum (number-case y 
               (bignum (eq 0 (bignum-compare x y)))
@@ -233,7 +235,10 @@
              (ratio
               (and (eql (%numerator x) (%numerator y))
                    (eql (%denominator x) (%denominator y))))
-             (float (= x (rational y)))
+             (double-float (and (not (%double-float-nan-p y))
+                                (= x (rational y))))
+             (short-float (and (not (%short-float-nan-p y))
+                               (= x (rational y))))
              (complex (and (zerop (%imagpart y)) (= x (%realpart y))))))
     (complex (number-case y
                (complex (and (= (%realpart x) (%realpart y))
@@ -245,74 +250,176 @@
   (declare (notinline =-2))
   (not (= x y)))
 
+(defun %invalid-or-nil (op x y)
+  (when (get-fpu-mode :invalid)
+    (error (make-condition 'floating-point-invalid-operation
+                           :operation op
+                           :operands (list x y))))
+  nil)
 
-(defun %float-nan-p (x)
-  (typecase x
-    (double-float
-     (multiple-value-bind (hi lo) (double-float-bits x)
-       (declare (type (unsigned-byte 32) hi lo))
-       (and (eql (ldb (byte IEEE-double-float-exponent-width
-                            (- IEEE-double-float-exponent-offset 32))
-                      hi)
-                 (1- (ash 1 IEEE-double-float-exponent-width)))
-            (not (and (eql 0 (ldb (byte (- IEEE-double-float-mantissa-width 32)
-                                        IEEE-double-float-mantissa-offset)
-                                  hi))
-                      (eql 0 lo))))))
-    (short-float
-     (let* ((bits (single-float-bits x)))
-       (declare (type (unsigned-byte 32) bits))
-       (and (eql (ldb (byte IEEE-single-float-exponent-width
-                            IEEE-single-float-exponent-offset)
-                      bits)
-                 (1- (ash 1 IEEE-single-float-exponent-width)))
-            (not (eql 0 (ldb (byte IEEE-single-float-mantissa-width
-                                   IEEE-single-float-mantissa-offset)
-                             bits))))))))
+(eval-when (:compile-toplevel :execute)
+  ;; Decide what to do with the result of some ordered comparison made
+  ;; by fixnum-dfloat-compare or one of its friends: these guys return
+  ;; -1, 0, 1, or nil (for a NaN).  That's what FORM is here.
+  ;;
+  ;; The &rest arg RESULTS is the list of non-NaN results for which the
+  ;; comparison is true.
+  ;;
+  ;; We return t if FORM is one of RESULTS and nil otherwise.  If FORM
+  ;; is nil (i.e., a NaN), we signal floating-point-invalid-operation
+  ;; if it is enabled.
+  ;;
+  ;; The (op x y) is the unswapped comparison (in the caller's order),
+  ;; so we can report that if we need to signal.
+  (defmacro ordered-result ((op x y) form &rest results)
+    `(case ,form
+       (,results t)
+       ((nil) (%invalid-or-nil ',op ,x ,y)))))
 
-; true iff (< x y) is false and neither is a NaN.
+;;; IEEE 754: <, <=, > and >= with a NaN are invalid; = and /= are quiet.
+
+;;; (not (< x y)) would return t for a NaN, so write it all out.
 (defun >=-2 (x y)
   (declare (notinline <-2))
-  (and (not (%float-nan-p x))
-       (not (%float-nan-p y))
-       (not (< x y))))
+  (number-case x
+    (fixnum (number-case y
+              (fixnum (>= (the fixnum x) (the fixnum y)))
+              (double-float (ordered-result (>= x y)
+                                            (fixnum-dfloat-compare x y) 0 1))
+              (short-float (ordered-result (>= x y)
+                                           (fixnum-sfloat-compare x y) 0 1))
+              ((bignum ratio) (not (< x y)))))
+    (double-float (number-case y
+                    (double-float (>= (the double-float x)
+                                      (the double-float y)))
+                    (short-float (with-stack-double-floats ((dy y))
+                                   (>= (the double-float x)
+                                       (the double-float dy))))
+                    (fixnum (ordered-result (>= x y)
+                                            (fixnum-dfloat-compare y x) -1 0))
+                    (bignum (ordered-result (>= x y)
+                                            (bignum-dfloat-compare y x) -1 0))
+                    (ratio (if (%double-float-nan-p x)
+                             (%invalid-or-nil '>= x y)
+                             (not (< (rational x) y))))))
+    (short-float (number-case y
+                   (short-float (>= (the short-float x) (the short-float y)))
+                   (double-float (with-stack-double-floats ((dx x))
+                                   (>= (the double-float dx)
+                                       (the double-float y))))
+                   (fixnum (ordered-result (>= x y)
+                                           (fixnum-sfloat-compare y x) -1 0))
+                   (bignum (ordered-result (>= x y)
+                                           (bignum-sfloat-compare y x) -1 0))
+                   (ratio (if (%short-float-nan-p x)
+                            (%invalid-or-nil '>= x y)
+                            (not (< (rational x) y))))))
+    (bignum (number-case y
+              ((fixnum bignum ratio) (not (< x y)))
+              (double-float (ordered-result (>= x y)
+                                            (bignum-dfloat-compare x y) 0 1))
+              (short-float (ordered-result (>= x y)
+                                           (bignum-sfloat-compare x y) 0 1))))
+    (ratio (number-case y
+             ((fixnum bignum ratio) (not (< x y)))
+             (double-float (if (%double-float-nan-p y)
+                             (%invalid-or-nil '>= x y)
+                             (not (< x (rational y)))))
+             (short-float (if (%short-float-nan-p y)
+                            (%invalid-or-nil '>= x y)
+                            (not (< x (rational y)))))))))
 
-
-
+;;; (not (> x y)) would return t for a NaN, so write it all out.
 (defun <=-2 (x y)
   (declare (notinline >-2))
-  (and (not (%float-nan-p x))
-       (not (%float-nan-p y))
-       (not (> x y))))
+  (number-case x
+    (fixnum (number-case y
+              (fixnum (<= (the fixnum x) (the fixnum y)))
+              (double-float (ordered-result (<= x y)
+                                            (fixnum-dfloat-compare x y) -1 0))
+              (short-float (ordered-result (<= x y)
+                                           (fixnum-sfloat-compare x y) -1 0))
+              ((bignum ratio) (not (> x y)))))
+    (double-float (number-case y
+                    (double-float (<= (the double-float x)
+                                      (the double-float y)))
+                    (short-float (with-stack-double-floats ((dy y))
+                                   (<= (the double-float x)
+                                       (the double-float dy))))
+                    (fixnum (ordered-result (<= x y)
+                                            (fixnum-dfloat-compare y x) 0 1))
+                    (bignum (ordered-result (<= x y)
+                                            (bignum-dfloat-compare y x) 0 1))
+                    (ratio (if (%double-float-nan-p x)
+                             (%invalid-or-nil '<= x y)
+                             (not (> (rational x) y))))))
+    (short-float (number-case y
+                   (short-float (<= (the short-float x) (the short-float y)))
+                   (double-float (with-stack-double-floats ((dx x))
+                                   (<= (the double-float dx)
+                                       (the double-float y))))
+                   (fixnum (ordered-result (<= x y)
+                                           (fixnum-sfloat-compare y x) 0 1))
+                   (bignum (ordered-result (<= x y)
+                                           (bignum-sfloat-compare y x) 0 1))
+                   (ratio (if (%short-float-nan-p x)
+                            (%invalid-or-nil '<= x y)
+                            (not (> (rational x) y))))))
+    (bignum (number-case y
+              ((fixnum bignum ratio) (not (> x y)))
+              (double-float (ordered-result (<= x y)
+                                            (bignum-dfloat-compare x y) -1 0))
+              (short-float (ordered-result (<= x y)
+                                           (bignum-sfloat-compare x y) -1 0))))
+    (ratio (number-case y
+             ((fixnum bignum ratio) (not (> x y)))
+             (double-float (if (%double-float-nan-p y)
+                             (%invalid-or-nil '<= x y)
+                             (not (> x (rational y)))))
+             (short-float (if (%short-float-nan-p y)
+                            (%invalid-or-nil '<= x y)
+                            (not (> x (rational y)))))))))
 
 (defun <-2 (x y)
   (number-case x
     (fixnum (number-case y
               (fixnum (< (the fixnum x) (the fixnum y)))
-              (double-float (eq -1 (fixnum-dfloat-compare x y)))
-              (short-float (eq -1 (fixnum-sfloat-compare x y)))
+              (double-float (ordered-result (< x y)
+                                            (fixnum-dfloat-compare x y) -1))
+              (short-float (ordered-result (< x y)
+                                           (fixnum-sfloat-compare x y) -1))
               (bignum (bignum-plusp y))
               (ratio (< x (ceiling (%numerator y)(%denominator y))))))
     (double-float (number-case y ; x
                     (double-float (< (the double-float x)(the double-float y))) ;x
                     (short-float (with-stack-double-floats ((dy y))
                                    (< (the double-float x) (the double-float dy))))
-                    (fixnum (eq 1 (fixnum-dfloat-compare  y x)))
-                    (bignum (eq 1 (bignum-dfloat-compare y x)))
-                    (ratio (< (rational x) y))))
+                    (fixnum (ordered-result (< x y)
+                                            (fixnum-dfloat-compare  y x) 1))
+                    (bignum (ordered-result (< x y)
+                                            (bignum-dfloat-compare y x) 1))
+                    (ratio (if (%double-float-nan-p x)
+                             (%invalid-or-nil '< x y)
+                             (< (rational x) y)))))
     (short-float (number-case y
                     (short-float (< (the short-float x) (the short-float y)))
                     (double-float (with-stack-double-floats ((dx x))
                                     (< (the double-float dx) (the double-float y))))
-                    (fixnum (eq 1 (fixnum-sfloat-compare y x)))
-                    (bignum (eq 1 (bignum-sfloat-compare y x)))
-                    (ratio (< (rational x) y))))
+                    (fixnum (ordered-result (< x y)
+                                            (fixnum-sfloat-compare y x) 1))
+                    (bignum (ordered-result (< x y)
+                                            (bignum-sfloat-compare y x) 1))
+                    (ratio (if (%short-float-nan-p x)
+                             (%invalid-or-nil '< x y)
+                             (< (rational x) y)))))
     (bignum (number-case y 
               (bignum (EQ -1 (bignum-compare x y)))
               (fixnum (not (bignum-plusp x)))
               (ratio (< x (ceiling (%numerator y)(%denominator y))))
-              (double-float (eq -1 (bignum-dfloat-compare x y)))
-              (short-float (eq -1 (bignum-sfloat-compare x y)))))
+              (double-float (ordered-result (< x y)
+                                            (bignum-dfloat-compare x y) -1))
+              (short-float (ordered-result (< x y)
+                                           (bignum-sfloat-compare x y) -1))))
     (ratio (number-case y
              (integer (< (floor (%numerator x)(%denominator x)) y))
              (ratio
@@ -320,9 +427,12 @@
                     (%denominator (the ratio y)))
                  (* (%numerator (the ratio y))
                     (%denominator (the ratio x)))))
-             (float (< x (rational y)))))))
-
-
+             (double-float (if (%double-float-nan-p y)
+                             (%invalid-or-nil '< x y)
+                             (< x (rational y))))
+             (short-float (if (%short-float-nan-p y)
+                            (%invalid-or-nil '< x y)
+                            (< x (rational y))))))))
 
 (defun >-2 (x y)
   ;(declare (optimize (speed 3)(safety 0)))
@@ -330,31 +440,43 @@
     (fixnum (number-case y
               (fixnum (> (the fixnum x) (the fixnum y)))
               (bignum (not (bignum-plusp y)))
-              (double-float (eq 1 (fixnum-dfloat-compare x y)))
-              (short-float (eq 1 (fixnum-sfloat-compare x y)))
+              (double-float (ordered-result (> x y)
+                                            (fixnum-dfloat-compare x y) 1))
+              (short-float (ordered-result (> x y)
+                                           (fixnum-sfloat-compare x y) 1))
               ;; or (> (* x denom) num) ?
               (ratio (> x (floor (%numerator y) (%denominator y))))))
     (double-float (number-case y
                     (double-float (> (the double-float x) (the double-float y)))
                     (short-float (with-stack-double-floats ((dy y))
                                    (> (the double-float x) (the double-float dy))))
-                    (fixnum (eq -1 (fixnum-dfloat-compare  y x)))
-                    (bignum (eq -1 (bignum-dfloat-compare y x)))
-                    (ratio (> (rational x) y))))
+                    (fixnum (ordered-result (> x y)
+                                            (fixnum-dfloat-compare y x) -1))
+                    (bignum (ordered-result (> x y)
+                                            (bignum-dfloat-compare y x) -1))
+                    (ratio (if (%double-float-nan-p x)
+                               (%invalid-or-nil '> x y)
+                               (> (rational x) y)))))
     (short-float (number-case y
                     (short-float (> (the short-float x) (the short-float y)))
                     (double-float (with-stack-double-floats ((dx x))
                                    (> (the double-float dx) (the double-float y))))
-                    (fixnum (eq -1 (fixnum-sfloat-compare  y x)))
-                    (bignum (eq -1 (bignum-sfloat-compare y x)))
-                    (ratio (> (rational x) y))))
+                    (fixnum (ordered-result (> x y)
+                                            (fixnum-sfloat-compare  y x) -1))
+                    (bignum (ordered-result (> x y)
+                                            (bignum-sfloat-compare y x) -1))
+                    (ratio (if (%short-float-nan-p x)
+                             (%invalid-or-nil '> x y)
+                             (> (rational x) y)))))
     (bignum (number-case y
               (fixnum (bignum-plusp x))
               (bignum (eq 1 (bignum-compare x y)))
               ;; or (> (* x demon) num)
               (ratio (> x (floor (%numerator y) (%denominator y))))
-              (double-float (eq 1 (bignum-dfloat-compare x y)))
-              (short-float (eq 1 (bignum-sfloat-compare x y)))))
+              (double-float (ordered-result (> x y)
+                                            (bignum-dfloat-compare x y) 1))
+              (short-float (ordered-result (> x y)
+                                           (bignum-sfloat-compare x y) 1))))
     (ratio (number-case y
              ;; or (> num (* y denom))
              (integer (> (ceiling (%numerator x) (%denominator x)) y))
@@ -363,8 +485,12 @@
                     (%denominator (the ratio y)))
                  (* (%numerator (the ratio y))
                     (%denominator (the ratio x)))))
-             (float (> x (rational y)))))))
-
+             (double-float (if (%double-float-nan-p y)
+                             (%invalid-or-nil '> x y)
+                             (> x (rational y))))
+             (short-float (if (%short-float-nan-p y)
+                            (%invalid-or-nil '> x y)
+                            (> x (rational y))))))))
 
 ; t if any bits set after exp (unbiased)
 (defun hi-lo-fraction-p (hi lo exp)
@@ -386,6 +512,8 @@
 
 (defun fixnum-dfloat-compare (int dfloat)
   (declare (double-float dfloat) (fixnum int))
+  (when (%double-float-nan-p dfloat)
+    (return-from fixnum-dfloat-compare nil))
   (if (and (eq int 0)(= dfloat 0.0d0))
     0
     (with-stack-double-floats ((d1 int))
@@ -425,6 +553,8 @@
 
 (defun fixnum-sfloat-compare (int sfloat)
   (declare (short-float sfloat) (fixnum int))
+  (when (%short-float-nan-p sfloat)
+    (return-from fixnum-sfloat-compare nil))
   (if (and (eq int 0)(= sfloat 0.0s0))
     0
     (#+32-bit-target target::with-stack-short-floats #+32-bit-target ((s1 int))
@@ -465,9 +595,10 @@
 
         
 ;;; lotta stuff to avoid making a rational from a float
-;;; returns -1 less, 0 equal, 1 greater
+;;; returns -1 less, 0 equal, 1 greater, NIL if FLOAT is a NaN
 (defun bignum-dfloat-compare (int float)
   (cond 
+   ((%double-float-nan-p float) nil)
    ((and (eq int 0)(= float 0.0d0)) 0)
    (t
     (let* ((fminus  (%double-float-minusp float))
@@ -516,9 +647,12 @@
 
 
 ;;; I don't know if it's worth doing a more "real" version of this.
+;;; Check for a NaN before widening: widening a signaling NaN may
+;;; raise invalid.
 (defun bignum-sfloat-compare (int float)
-  (with-stack-double-floats ((df float))
-    (bignum-dfloat-compare int df)))
+  (unless (%short-float-nan-p float)
+    (with-stack-double-floats ((df float))
+      (bignum-dfloat-compare int df))))
 
 ;;;; Canonicalization utilities:
 
