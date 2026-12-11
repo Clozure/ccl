@@ -635,6 +635,39 @@ the double-float coercion those do would be wrong here."
   (csel arg_z imm1 rnil (:? lt))
   (ret))
 
+(defarm64lapfunction %double-float-exp ((n arg_z))
+  (ldur imm0 (:@ n (:$ arm64::double-float.value)))
+  (ubfx imm0 imm0 (:$ ieee-double-float-exponent-offset)
+        (:$ ieee-double-float-exponent-width))
+  (box-fixnum arg_z imm0)
+  (ret))
+
+(defarm64lapfunction %short-float-exp ((n arg_z))
+  (ubfx imm0 n (:$ (+ 32 ieee-single-float-exponent-offset))
+        (:$ ieee-single-float-exponent-width))
+  (box-fixnum arg_z imm0)
+  (ret))
+
+;;; Shifted left one bit to drop the sign, a NaN is above an infinity
+;;; as an unsigned number.
+(defarm64lapfunction %double-float-nan-p ((n arg_z))
+  (ldur imm0 (:@ n (:$ arm64::double-float.value)))
+  (lsl imm0 imm0 (:$ 1))
+  (mov imm1 (:$ #xffe0000000000000))    ;infinity, shifted
+  (add imm2 rnil (:$ arm64::t-offset))
+  (cmp imm0 imm1)
+  (csel arg_z imm2 rnil (:? hi))
+  (ret))
+
+(defarm64lapfunction %short-float-nan-p ((n arg_z))
+  (get-single-float-bits imm0 n)
+  (lsl (:w imm0) (:w imm0) (:$ 1))
+  (mov (:w imm1) (:$ #xff000000))       ;infinity, shifted
+  (add imm2 rnil (:$ arm64::t-offset))
+  (cmp (:w imm0) (:w imm1))
+  (csel arg_z imm2 rnil (:? hi))
+  (ret))
+
 (defarm64lapfunction %short-float-sign ((n arg_z))
   (add imm0 rnil (:$ arm64::t-offset))
   (cmp n (:$ 0))
