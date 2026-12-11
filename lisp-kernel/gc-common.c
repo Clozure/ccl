@@ -319,31 +319,29 @@ ncircle_dws_mark_htabv(LispObj htabv)
 void
 traditional_mark_weak_htabv(LispObj htabv)
 {
-  int i, skip = hash_table_vector_header_count;;
-  LispObj *base = (LispObj *) ptr_from_lispobj(untag(htabv));
+  hash_table_vector_header *hashp = (hash_table_vector_header *)(untag(htabv));
+  LispObj *p, *limit = (LispObj *)(hashp+1);
 
-  for (i = 2; i <= skip; i++) {
-    rmark(base[i]);
+  for (p = &hashp->flags; p < limit; p++) {
+    rmark(*p);
   }
-  base[1] = GCweakvll;
-  GCweakvll = ptr_to_lispobj(base);
+  hashp->link = GCweakvll;
+  GCweakvll = ptr_to_lispobj(hashp);
 }
 
 void
 ncircle_mark_weak_htabv(LispObj htabv)
 {
-  int i, skip = hash_table_vector_header_count;
   hash_table_vector_header *hashp = (hash_table_vector_header *)(untag(htabv));
   natural
     npairs = (header_element_count(hashp->header) - 
               (hash_table_vector_header_count - 1)) >> 1;
-  LispObj *pairp = (LispObj*) (hashp+1);
+  LispObj *p, *pairp = (LispObj*)(hashp+1);
   Boolean 
     weak_on_value = ((hashp->flags & nhash_weak_value_mask) != 0);
 
-
-  for (i = 2; i <= skip; i++) {
-    rmark(deref(htabv,i));
+  for (p = &hashp->flags; p < pairp; p++) {
+    rmark(*p);
   }
   
   if (!weak_on_value) {
@@ -354,7 +352,7 @@ ncircle_mark_weak_htabv(LispObj htabv)
     rmark(*pairp);
     pairp += 2;
   }
-  deref(htabv,1)  = GCweakvll;
+  hashp->link = GCweakvll;
   GCweakvll = (LispObj)untag(htabv);
 }
 
