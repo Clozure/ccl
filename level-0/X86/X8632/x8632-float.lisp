@@ -568,7 +568,29 @@
   (cmovll (% imm0) (% arg_z))
   (single-value-return))
 
-(defx8632lapfunction %double-float-sqrt! ((n arg_y) (result arg_z))
+;;; With the sign dropped, the high word of a NaN is above that of an
+;;; infinity, or equal to it with a nonzero low word.
+(defx8632lapfunction %double-float-nan-p ((n arg_z))
+  (movl (@ x8632::double-float.val-high (% n)) (% imm0))
+  (andl ($ #x7fffffff) (% imm0))        ;drop sign: call this h
+  (cmpl ($ 1) (@ x8632::double-float.value (% n))) ;set CF if low word is 0
+  ;; Do h - 7ff00000 - CF, which borrows exactly when h < 7ff00000 + CF
+  (sbbl ($ #x7ff00000) (% imm0))        ;infinity, high word
+  (movl ($ (target-t-value)) (% imm0))
+  (movl ($ (target-nil-value)) (% arg_z))
+  (cmovncl (% imm0) (% arg_z))          ;no carry chooses t
+  (single-value-return))
+
+(defx8632lapfunction %short-float-nan-p ((n arg_z))
+  (movl (@ x8632::single-float.value (% n)) (% imm0))
+  (andl ($ #x7fffffff) (% imm0))
+  (cmpl ($ #x7f800000) (% imm0))        ;infinity
+  (movl ($ (target-t-value)) (% imm0))
+  (movl ($ (target-nil-value)) (% arg_z))
+  (cmoval (% imm0) (% arg_z))
+  (single-value-return))
+
+(defx8632lapfunction %double-float-sqrt!((n arg_y) (result arg_z))
   (get-double-float n fp0)
   (sqrtsd (% fp0) (% fp0))
   (put-double-float fp0 result)

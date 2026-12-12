@@ -443,6 +443,44 @@
   (cmovlq (% imm0) (% arg_z))
   (single-value-return))
 
+(defx86lapfunction %double-float-exp ((n arg_z))
+  (movq (@ x8664::double-float.value (% n)) (% imm0))
+  (shlq ($ 1) (% imm0))
+  (shrq ($ (1+ ieee-double-float-exponent-offset)) (% imm0))
+  (box-fixnum imm0 arg_z)
+  (single-value-return))
+
+;;; The single float's bits are in the high 32 bits of N.
+(defx86lapfunction %short-float-exp ((n arg_z))
+  (movq (% n) (% imm0))
+  (shlq ($ 1) (% imm0))
+  (shrq ($ (+ 32 1 ieee-single-float-exponent-offset)) (% imm0))
+  (box-fixnum imm0 arg_z)
+  (single-value-return))
+
+;;; Shifted left one bit to drop the sign, a NaN is above an infinity
+;;; as an unsigned number.
+(defx86lapfunction %double-float-nan-p ((n arg_z))
+  (movq (@ x8664::double-float.value (% n)) (% imm0))
+  (shlq ($ 1) (% imm0))
+  (movq ($ #xffe0000000000000) (% imm1)) ;infinity, shifted
+  (cmpq (% imm1) (% imm0))
+  (movl ($ (target-t-value)) (% imm0.l))
+  (movl ($ (target-nil-value)) (% arg_z.l))
+  (cmovaq (% imm0) (% arg_z))
+  (single-value-return))
+
+;;; Here, drop the sign and the tag: a NaN is above an infinity.
+(defx86lapfunction %short-float-nan-p ((n arg_z))
+  (movq (% n) (% imm0))
+  (shlq ($ 1) (% imm0))
+  (shrq ($ 33) (% imm0))
+  (cmpl ($ #x7f800000) (% imm0.l))      ;infinity
+  (movl ($ (target-t-value)) (% imm0.l))
+  (movl ($ (target-nil-value)) (% arg_z.l))
+  (cmovaq (% imm0) (% arg_z))
+  (single-value-return))
+
 (defx86lapfunction %double-float-sqrt! ((n arg_y) (result arg_z))
   (get-double-float n fp0)
   (sqrtsd (% fp0) (% fp0))

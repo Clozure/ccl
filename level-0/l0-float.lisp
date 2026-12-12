@@ -97,14 +97,15 @@
     (short-float (eq 255 (%short-float-exp n)))))
 
 ;;; Test the bits, not (/= x x): compares involving a NaN are not
-;;; reliable on every target, and may trap.  arm64 has these in LAP.
-#-arm64-target
+;;; reliable on every target, and may trap.  arm64 and x86 have these
+;;; in LAP.
+#-(or arm64-target x86-target)
 (defun %double-float-nan-p (n)
   (and (eq 2047 (%double-float-exp n))
        (multiple-value-bind (hi lo) (double-float-bits n)
          (or (logtest hi #xfffff) (not (eql lo 0))))))
 
-#-arm64-target
+#-(or arm64-target x86-target)
 (defun %short-float-nan-p (n)
   (and (eq 255 (%short-float-exp n))
        (logtest (single-float-bits n) #x7fffff)))
@@ -1510,7 +1511,7 @@
       (float-sign y single-float-half-pi))
     (%single-float-atan2 y x)))
 
-#+(and 64-bit-target (not arm64-target))
+#+(and 64-bit-target (not (or arm64-target x8664-target)))
 (defun %short-float-exp (n)
   (let* ((bits (single-float-bits n)))
     (declare (type (unsigned-byte 32) bits))
@@ -1534,7 +1535,7 @@
                                    IEEE-single-float-exponent-offset)
                              0)))))
 
-#+(and 64-bit-target (not arm64-target))
+#+(and 64-bit-target (not (or arm64-target x8664-target)))
 (defun %double-float-exp (n)
   (let* ((highword (double-float-bits n)))
     (declare (fixnum highword))
