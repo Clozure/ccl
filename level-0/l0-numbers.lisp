@@ -157,11 +157,20 @@
                           (%double-float-zerop (%imagpart number))))
        (t (and (eql 0 (%realpart number))(eql 0 (%imagpart number))))))))
 
+;;; Compare rather than test the sign bit so that a NaN is neither
+;;; plusp nor minusp.
+
 (defun %short-float-plusp (x)
   (> (the single-float x) 0.0f0))
 
 (defun %double-float-plusp (x)
   (> (the double-float x) 0.0d0))
+
+(defun %short-float-minusp (x)
+  (< (the single-float x) 0.0f0))
+
+(defun %double-float-minusp (x)
+  (< (the double-float x) 0.0d0))
 
 (defun plusp (number)
   "Is this real number strictly positive?"

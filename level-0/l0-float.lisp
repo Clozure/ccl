@@ -70,12 +70,6 @@
             ((typep f1 'double-float) (if f1-sign -1.0d0 1.0d0))
             (t (if f1-sign -1.0s0 1.0s0))))))
 
-(defun %double-float-minusp (n)
-  (and (%double-float-sign n)(not (%double-float-zerop n))))
-
-(defun %short-float-minusp (n)
-  (and (%short-float-sign n) (not (%short-float-zerop n))))
-
 (defun %double-float-abs (n)
   (if (not (%double-float-sign n))
     n 
