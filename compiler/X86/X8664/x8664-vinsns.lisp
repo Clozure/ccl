@@ -1718,6 +1718,25 @@
 					  ((arg0 :single-float)
 					   (arg1 :single-float)))
   (comiss (:%xmm arg1) (:%xmm arg0)))
+
+;;; = and /= are quiet: ucomisd doesn't signal invalid for a quiet NaN.
+;;; An unordered result sets ZF and PF; clear ZF then (the stack
+;;; pointer is never zero), so that ZF alone means equal.
+(define-x8664-vinsn double-float-compare-equal (()
+                                               ((arg0 :double-float)
+                                                (arg1 :double-float)))
+  (ucomisd (:%xmm arg1) (:%xmm arg0))
+  (jpo :done)
+  (testq (:%q x8664::rsp) (:%q x8664::rsp))
+  :done)
+
+(define-x8664-vinsn single-float-compare-equal (()
+                                               ((arg0 :single-float)
+                                                (arg1 :single-float)))
+  (ucomiss (:%xmm arg1) (:%xmm arg0))
+  (jpo :done)
+  (testq (:%q x8664::rsp) (:%q x8664::rsp))
+  :done)
               
 
 (define-x8664-vinsn double-float+-2 (((result :double-float))

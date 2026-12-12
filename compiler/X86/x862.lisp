@@ -4901,18 +4901,23 @@
     (#.x86::x86-g-bits #.x86::x86-a-bits)))
 
 
+;;; Equality compares (cr-bit E, for = and /=) need care with a NaN:
+;;; IEEE 754 makes them quiet, and comisd's unordered result sets ZF
+;;; just as equal does.  Use a quiet compare that clears ZF when
+;;; unordered.  The ordering compares keep comisd, which signals
+;;; invalid for a NaN.
 (defun x862-compare-double-float-registers (seg vreg xfer ireg jreg cr-bit true-p)
   (with-x86-local-vinsn-macros (seg vreg xfer)
     (if vreg
       (progn
         (setq cr-bit (x862-cr-bit-for-unsigned-comparison cr-bit))
+        (if (eql cr-bit x86::x86-e-bits)
+          (! double-float-compare-equal ireg jreg)
+          (! double-float-compare ireg jreg))
         (regspec-crf-gpr-case 
          (vreg)
+         (^ cr-bit true-p)
          (progn
-           (! double-float-compare ireg jreg)
-           (^ cr-bit true-p))
-         (progn
-           (! double-float-compare ireg jreg)
            (ensuring-node-target (target vreg)
              (if (not true-p)
                (setq cr-bit (logxor 1 cr-bit)))
@@ -4925,13 +4930,13 @@
     (if vreg
       (progn
         (setq cr-bit (x862-cr-bit-for-unsigned-comparison cr-bit))
+        (if (eql cr-bit x86::x86-e-bits)
+          (! single-float-compare-equal ireg jreg)
+          (! single-float-compare ireg jreg))
         (regspec-crf-gpr-case 
          (vreg)
+         (^ cr-bit true-p)
          (progn
-           (! single-float-compare ireg jreg)
-           (^ cr-bit true-p))
-         (progn
-           (! single-float-compare ireg jreg)
            (ensuring-node-target (target vreg)
              (if (not true-p)
                (setq cr-bit (logxor 1 cr-bit)))
