@@ -943,17 +943,15 @@
       (dotimes (i (length seq) (result))
         (result (aref seq i))))))
 
-
-
-
-(defun coerce-to-complex (object  output-type-spec)
+(defun coerce-to-complex (object output-type-spec)
   (if (consp output-type-spec)
-      (let ((type2 (cadr output-type-spec)))     
+    (when (eq (car output-type-spec) 'complex)
+      (let ((type2 (cadr output-type-spec)))
         (if (complexp object)
-	    (complex (coerce (realpart object) type2)(coerce (imagpart object) type2))
-	    (complex (coerce object type2) 0)))
-      (complex object)))
-        
+          (complex (coerce (realpart object) type2)
+                   (coerce (imagpart object) type2))
+          (complex (coerce object type2) 0))))
+    (complex object)))
 
 (defun coerce-to-function-1 (thing)
   (if (functionp thing)
