@@ -496,6 +496,13 @@
     (:LT (values arm::arm-cond-lt t))
     (:GE (values arm::arm-cond-lt nil))))
 
+;;; MI and LS are false after an unordered fcmp; LT and LE are not.
+(defun acode-condition-to-arm-float-cr-bit (cond)
+  (case (car (acode-operands cond))
+    (:lt (values arm::arm-cond-mi t))
+    (:le (values arm::arm-cond-ls t))
+    (t (acode-condition-to-arm-cr-bit cond))))
+
 
 (defun arm-cr-bit-to-arm-unsigned-cr-bit (cr-bit)
   (case cr-bit
@@ -7673,14 +7680,14 @@ v idx-reg constidx val-reg (arm2-unboxed-reg-for-aset seg type-keyword val-reg s
     (arm2-natural-compare seg vreg xfer form1 form2 cr-bit true-p)))
 
 (defarm2 arm2-double-float-compare double-float-compare (seg vreg xfer cc form1 form2)
-  (multiple-value-bind (cr-bit true-p) (acode-condition-to-arm-cr-bit cc)
+  (multiple-value-bind (cr-bit true-p) (acode-condition-to-arm-float-cr-bit cc)
     (with-fp-target () (r1 :double-float)
       (with-fp-target (r1) (r2 :double-float)
         (multiple-value-bind (r1 r2) (arm2-two-untargeted-reg-forms seg form1 r1 form2 r2)
           (arm2-compare-double-float-registers seg vreg xfer r1 r2 cr-bit true-p))))))
 
 (defarm2 arm2-short-float-compare short-float-compare (seg vreg xfer cc form1 form2)
-  (multiple-value-bind (cr-bit true-p) (acode-condition-to-arm-cr-bit cc)
+  (multiple-value-bind (cr-bit true-p) (acode-condition-to-arm-float-cr-bit cc)
     (with-fp-target () (r1 :single-float)
       (with-fp-target (r1) (r2 :single-float)
         (multiple-value-bind (r1 r2) (arm2-two-untargeted-reg-forms seg form1 r1 form2 r2)
