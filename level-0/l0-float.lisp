@@ -110,31 +110,19 @@
   (and (eq 255 (%short-float-exp n))
        (logtest (single-float-bits n) #x7fffff)))
 
-; not sure this is right
+(defun %double-float-infinity-p (n)
+  (and (eq 2047 (%double-float-exp n))
+       (multiple-value-bind (hi lo) (double-float-bits n)
+         (and (not (logtest hi #xfffff)) (eql lo 0)))))
+
+(defun %short-float-infinity-p (n)
+  (and (eq 255 (%short-float-exp n))
+       (not (logtest (single-float-bits n) #x7fffff))))
+
 (defun infinity-p (n)
   (etypecase n
-    (double-float (multiple-value-bind (hi lo exp)(fixnum-decode-float n)
-                    (and (eq 2047 exp)
-                         (eq #x1000000 hi)
-                         (eq 0 lo))))
-    (short-float
-     #+32-bit-target
-     (multiple-value-bind (high low)(%sfloat-hwords n)
-                  (let*  ((mantissa (%ilogior2 low (%ilsl 16 (%ilogand2 high #x007F))))
-                          (exp (%ilsr 7 (%ilogand2 high #x7F80))))
-                    (and (eq exp 255)
-                         (eq 0 mantissa))))
-     #+64-bit-target
-     (let* ((bits (single-float-bits n))
-            (exp (ldb (byte IEEE-single-float-exponent-width
-                            IEEE-single-float-exponent-offset)
-                      bits))
-            (mantissa (ldb (byte IEEE-single-float-mantissa-width
-                            IEEE-single-float-mantissa-offset)
-                           bits)))
-       (declare (fixnum bits exp mantissa))
-       (and (= exp 255)
-            (zerop mantissa))))))
+    (double-float (%double-float-infinity-p n))
+    (short-float (%short-float-infinity-p n))))
 
 #+32-bit-target
 (defun fixnum-decode-short-float (float)
