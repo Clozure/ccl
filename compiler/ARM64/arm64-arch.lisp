@@ -1135,6 +1135,10 @@
              element-count
              (ash element-count 1))))))))
 
+(defun fpr-mask (value mode)
+  (declare (ignore mode))
+  (ash 1 value))
+
 (defparameter *arm64-target-arch*
   (arch::make-target-arch
    :name :arm64
@@ -1177,7 +1181,7 @@
    :package-name "ARM64"
    :t-offset t-offset
    :array-data-size-function #'misc-byte-count
-   :fpr-mask-function 'arm64-fpr-mask
+   :fpr-mask-function 'fpr-mask
    :subprims-base arm64::*subprims-base*
    :subprims-shift arm64::*subprims-shift*
    :subprims-table arm64::*subprims*

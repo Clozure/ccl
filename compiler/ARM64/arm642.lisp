@@ -6541,7 +6541,7 @@
                  (nx-lookup-target-uvector-subtag :struct))))
 
 (defarm642 arm642-istruct-typep istruct-typep (seg vreg xfer cc form type)
-  (multiple-value-bind (cr-bit true-p) (acode-condition-to-arm64-cond-bit cc)
+  (multiple-value-bind (cr-bit true-p) (acode-condition-to-arm64-cr-bit cc)
     (multiple-value-bind (r1 r2) (arm642-two-untargeted-reg-forms seg form arm64::arg_y type arm64::arg_z)
       (with-imm-target () (target :signed-natural)
         (! istruct-typep target r1 r2)
@@ -6782,7 +6782,7 @@
 
 (defun arm642-inline-numcmp (seg vreg xfer cc name form1 form2)
   (with-arm64-local-vinsn-macros (seg vreg xfer)
-    (multiple-value-bind (cr-bit true-p) (acode-condition-to-arm64-cond-bit cc)
+    (multiple-value-bind (cr-bit true-p) (acode-condition-to-arm64-cr-bit cc)
       ;; A fixnum literal on EITHER side becomes a cmp/cmn immediate, for every
       ;; predicate.  Before this, the constant path took only (= x 0):
       ;; cr-bit had to be cond-eq and the literal had to be exactly 0, so
@@ -6799,7 +6799,7 @@
              (constreg (if const2 arm64::arg_z arm64::arg_y)))
         ;; A constant on the LEFT means the compare emits (form2 <op> form1),
         ;; which is CC with its operands reversed.  cr-bit here is only ever
-        ;; cond-eq, cond-gt or cond-lt, from condition-to-arm64-cond-bit, and
+        ;; cond-eq, cond-gt or cond-lt, from condition-to-arm64-cr-bit, and
         ;; true-p carries the negation -- which is exactly the encoding
         ;; arm642-swap-compare-cond-bit was written for.  It had no caller
         ;; until now.
@@ -7859,7 +7859,7 @@
         (multiple-value-bind (r1 r2) (arm642-two-untargeted-reg-forms seg form1 r1 form2 r2)
           (arm642-compare-double-float-registers seg vreg xfer r1 r2 cr-bit true-p))))))
 
-(defarm642 arm642-single-float-compare short-float-compare (seg vreg xfer cc form1 form2)
+(defarm642 arm642-short-float-compare short-float-compare (seg vreg xfer cc form1 form2)
   (multiple-value-bind (cr-bit true-p) (acode-condition-to-arm64-float-cr-bit cc)
     (with-fp-target () (r1 :single-float)
       (with-fp-target (r1) (r2 :single-float)
@@ -9113,7 +9113,7 @@
            (y-abs (acode-absolute-ptr-p y t))
            (abs (or x-abs y-abs))
            (other (if abs (if x-abs y x))))
-      (multiple-value-bind (cr-bit true-p) (acode-condition-to-arm64-cond-bit cc)
+      (multiple-value-bind (cr-bit true-p) (acode-condition-to-arm64-cr-bit cc)
         (if other
           (with-imm-target () (other-target :address)
             (arm642-one-targeted-reg-form seg other other-target)
@@ -9885,20 +9885,6 @@
                  which exceeds the 64KB limit."
                 nbytes))))
 
-;;; --- arm64 port: definitions upstream does not carry ---
-
-(defun acode-condition-to-arm64-cond-bit (cond)
-  (condition-to-arm64-cond-bit (car (acode-operands cond))))
-
-(defun condition-to-arm64-cond-bit (cond)
-  (case cond
-    (:EQ (values arm64::cond-eq t))
-    (:NE (values arm64::cond-eq nil))
-    (:GT (values arm64::cond-gt t))
-    (:LE (values arm64::cond-gt nil))
-    (:LT (values arm64::cond-lt t))
-    (:GE (values arm64::cond-lt nil))))
-
 (defun arm642-swap-compare-cond-bit (cr-bit)
   (cond ((eql cr-bit arm64::cond-gt) arm64::cond-lt)
         ((eql cr-bit arm64::cond-lt) arm64::cond-gt)
@@ -9914,10 +9900,6 @@
 (defarm642 arm642-%i+ %i+ (seg vreg xfer form1 form2 &optional overflow)
   (arm642-fixnum-add seg vreg xfer form1 form2 overflow))
 
-(defun arm64::arm64-fpr-mask (value mode)
-  (declare (ignore mode))
-  (ash 1 value))
-
 (defarm642 arm642-global-ref global-ref (seg vreg xfer sym)
   (when vreg
     (ensuring-node-target (target vreg)
@@ -9926,13 +9908,6 @@
                          (arm642-store-immediate seg sym symreg)))
         (! symbol-ref target symreg arm64::symbol.vcell-cell))))
   (^))
-
-(defarm642 arm642-short-float-compare short-float-compare (seg vreg xfer cc form1 form2)
-  (multiple-value-bind (cr-bit true-p) (acode-condition-to-arm64-float-cr-bit cc)
-    (with-fp-target () (r1 :single-float)
-      (with-fp-target (r1) (r2 :single-float)
-        (multiple-value-bind (r1 r2) (arm642-two-untargeted-reg-forms seg form1 r1 form2 r2)
-          (arm642-compare-single-float-registers seg vreg xfer r1 r2 cr-bit true-p))))))
 
 (defarm642 arm642-%double-to-single %double-to-single (seg vreg xfer arg)
   (if (null vreg)
