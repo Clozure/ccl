@@ -51,7 +51,7 @@
 (defun export (sym-or-syms &optional (package *package*))
   "Exports SYMBOLS from PACKAGE, checking that no name conflicts result."
   (setq package (pkg-arg package))
-  (if (atom sym-or-syms)
+  (if (not (listp sym-or-syms))
     (let* ((temp (cons sym-or-syms nil)))
       (declare (dynamic-extent temp))
       (export temp package))
