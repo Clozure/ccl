@@ -560,7 +560,12 @@ some point in the near future, and then return to what it was doing."
 ;;; This one is in the Symbolics documentation
 (defun process-allow-schedule ()
   "Used for cooperative multitasking; probably never necessary."
-  (process-yield *current-process*))
+  (let ((p *current-process*))
+    ;; A foreign thread can spin on a lock before it has a process.
+    (if p
+      (process-yield p)
+      #+windows-target (#_Sleep 0)
+      #-windows-target (#_sched_yield))))
 
 
 ;;; something unique that users won't get their hands on
