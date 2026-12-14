@@ -1132,6 +1132,43 @@
 (defun positive-realpart-p (n)
   (> (realpart n) 0))
 
+;;; B is a float and E is a negative integer.
+;;;
+;;; (/ 1 (%integer-power b (- e))) fails when b^-e overflows even
+;;; though b^e is representable as a subnormal (issue #546).  Use it
+;;; only when the exponent of B shows that b^-e stays finite and
+;;; normal; otherwise, call pow/powf.
+(defun %negative-integer-power (b e)
+  (let* ((n (- e))
+         ;; Converting a huge exponent to a float loses its parity,
+         ;; so decide the sign of a pow result here.
+         (negate (and (minusp (float-sign b)) (oddp n))))
+    (flet ((fix-sign (r)
+             (float-sign (if negate -1d0 1d0) r)))
+      ;; When |b| /= 1, any e <= -2^64 makes the result 0 or infinity,
+      ;; so clamping changes only the parity, which we saved as negate.
+      (setq e (max e #.(- (expt 2 64))))
+      (etypecase b
+        (double-float
+         ;; For normal b, 2^u <= |b| < 2^(u+1).
+         (let ((u (- (%double-float-exp b) IEEE-double-float-bias)))
+           (if (and (<= (* n (1+ u)) 1023)  ; |b^n| < 2^1023: can't overflow
+                    (>= (* n u) -1021))     ; |b^n| >= 2^-1021: stays normal
+             (/ 1 (%integer-power b n))
+             (fix-sign (with-stack-double-floats ((b1 b) (e1 e))
+                         (%double-float-expt! b1 e1 (%make-dfloat)))))))
+        (short-float
+         (let ((u (- (%short-float-exp b) IEEE-single-float-bias)))
+           (if (and (<= (* n (1+ u)) 127)   ; |b^n| < 2^127: can't overflow
+                    (>= (* n u) -125))      ; |b^n| >= 2^-125: stays normal
+             (/ 1 (%integer-power b n))
+             (fix-sign
+              #+32-bit-target
+              (target::with-stack-short-floats ((b1 b) (e1 e))
+                (%single-float-expt! b1 e1 (%make-sfloat)))
+              #+64-bit-target
+              (%single-float-expt b (%short-float e))))))))))
+
 ;;; (It may be possible to do something with rational exponents, e.g. so that
 ;;;       (expt x 1/2) == (sqrt x)
 ;;;       (expt x 3/2) == (expt (sqrt x) 3)      ** NOT (sqrt (expt x 3)) !! **
@@ -1144,7 +1181,11 @@
   (cond ((zerop e) (1+ (* b e)))
 	((integerp e)
          #-arm64-target
-         (if (minusp e) (/ 1 (%integer-power b (- e))) (%integer-power b e))
+         (if (minusp e)
+           (if (floatp b)
+             (%negative-integer-power b e)
+             (/ 1 (%integer-power b (- e))))
+           (%integer-power b e))
          ;; arm64: an overflow in %INTEGER-POWER's repeated multiplication is
          ;; invisible without a poll, so (expt x 2) quietly returns infinity
          ;; where PPC and x86 signal.  Those two catch it with a HARDWARE trap
@@ -1164,7 +1205,7 @@
            (progn
              (%fp-begin-inline-check)
              (let* ((result (if (minusp e)
-                              (/ 1 (%integer-power b (- e)))
+                              (%negative-integer-power b e)
                               (%integer-power b e)))
                     (status (%fp-inline-exception-status)))
                ;; poll BEFORE signalling anything: an unwind is the one thing
