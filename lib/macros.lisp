@@ -3308,13 +3308,15 @@ Return the pointer."
 (defmacro with-process-whostate ((whostate) &body body)
   (let* ((cell (gensym))
          (old (gensym)))
-    `(let* ((,cell (process-whostate-cell *current-process*))
+    ;; A foreign thread can wait on a lock before it has a process.
+    `(let* ((,cell (let ((p *current-process*))
+                     (and p (process-whostate-cell p))))
             (,old (car ,cell)))
       (unwind-protect
            (progn
-             (setf (car ,cell) ,whostate)
+             (when ,cell (setf (car ,cell) ,whostate))
              ,@body)
-        (setf (car ,cell) ,old)))))
+        (when ,cell (setf (car ,cell) ,old))))))
 
 
 (defmacro with-read-lock ((lock) &body body)
