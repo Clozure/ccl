@@ -1169,6 +1169,24 @@
               #+64-bit-target
               (%single-float-expt b (%short-float e))))))))))
 
+;;; The same idea, for a complex float B.  When log2 |b^-e| shows that
+;;; b^-e and its reciprocal are both finite and normal, compute the
+;;; reciprocal of b^-e as usual.  Otherwise, raise 1/b to the power
+;;; -e: that is less accurate, but it is used only where the usual way
+;;; fails.
+(defun %complex-negative-integer-power (b e)
+  (let* ((n (- e))
+         (a (abs b)))
+    (if (or (nan-or-infinity-p a)
+            (zerop a)
+            ;; log2 |b^n|.  When |b| /= 1, any n > 2^64 makes it too big.
+            (let ((l (* (min n #.(expt 2 64)) (log a 2))))
+              (if (typep a 'double-float)
+                (<= -1021 l 1022)
+                (<= -125 l 126))))
+      (/ 1 (%integer-power b n))
+      (%integer-power (/ b) n))))
+
 ;;; (It may be possible to do something with rational exponents, e.g. so that
 ;;;       (expt x 1/2) == (sqrt x)
 ;;;       (expt x 3/2) == (expt (sqrt x) 3)      ** NOT (sqrt (expt x 3)) !! **
@@ -1182,9 +1200,10 @@
 	((integerp e)
          #-arm64-target
          (if (minusp e)
-           (if (floatp b)
-             (%negative-integer-power b e)
-             (/ 1 (%integer-power b (- e))))
+           (cond ((floatp b) (%negative-integer-power b e))
+                 ((and (complexp b) (floatp (realpart b)))
+                  (%complex-negative-integer-power b e))
+                 (t (/ 1 (%integer-power b (- e)))))
            (%integer-power b e))
          ;; arm64: an overflow in %INTEGER-POWER's repeated multiplication is
          ;; invisible without a poll, so (expt x 2) quietly returns infinity
@@ -1201,7 +1220,11 @@
          ;; an fp exception and must not pay for the check.
          #+arm64-target
          (if (not (floatp b))
-           (if (minusp e) (/ 1 (%integer-power b (- e))) (%integer-power b e))
+           (if (minusp e)
+             (if (and (complexp b) (floatp (realpart b)))
+               (%complex-negative-integer-power b e)
+               (/ 1 (%integer-power b (- e))))
+             (%integer-power b e))
            (progn
              (%fp-begin-inline-check)
              (let* ((result (if (minusp e)
