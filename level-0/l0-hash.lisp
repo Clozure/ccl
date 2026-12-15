@@ -324,6 +324,19 @@
             (char-upcase (schar string start))
             start (1+ start)))))
 
+;;; As above, but for a simple-vector whose elements (from start) are
+;;; all characters.
+(defun %simple-vector-hash-folding-case (start vector len)
+  (declare (index start len)
+           (optimize (speed 3) (safety 0)))
+  (let* ((copy (make-string len)))
+    (declare (dynamic-extent copy))
+    (dotimes (i len (values (%string-hash 0 copy len)))
+      (declare (index i))
+      (setf (schar copy i)
+            (char-upcase (svref vector start))
+            start (1+ start)))))
+
 (defun %hash-pathname (key)
   (let* ((logical (istruct-typep key 'logical-pathnames))
          (case-sensitive *case-sensitive-filesystem*)
@@ -1827,6 +1840,32 @@ before doing so.")
     (values hash addressp)))
 
 (defun %%equalphash-array (limit key)
+  (if (vectorp key)
+    (multiple-value-bind (array offset) (array-data-and-offset key)
+      (let* ((size (length key)))
+        ;; A string and a general array that happens to contain the
+        ;; same characters are equalp and therefore must hash to the
+        ;; same value.
+        (cond ((simple-string-p array)
+               (mixup-hash-code
+                (%string-hash-folding-case offset array size)))
+              ((eql size 0)             ;because, e.g., #* is equalp to ""
+               (mixup-hash-code 0))
+              ((and (simple-vector-p array)
+                    ;; (every #'characterp key), basically
+                    (do* ((i offset (1+ i))
+                          (end (+ offset size)))
+                         ((= i end) t)
+                      (declare (fixnum i end)
+                               (optimize (speed 3) (safety 0)))
+                      (unless (characterp (svref array i))
+                        (return nil))))
+               (mixup-hash-code
+                (%simple-vector-hash-folding-case offset array size)))
+              (t (%%equalphash-array-general limit key)))))
+    (%%equalphash-array-general limit key)))
+
+(defun %%equalphash-array-general (limit key)
   (multiple-value-bind (array offset) (array-data-and-offset key)
     (let* ((rank (array-rank key))
            (vectorp (eql rank 1))
