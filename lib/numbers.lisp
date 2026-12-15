@@ -756,6 +756,11 @@
                 (%single-float-acosh (%short-float x)))
                (t
                 (log-e (* 2 x)))))
+        ((and (realp x) (<= -1 x))
+         ;; -1 <= x < 1: acosh x = i acos x.  Build the result
+         ;; directly so that its real part is +0, not -0.
+         (let ((a (acos x)))
+           (complex (float 0 a) a)))
         (t
          (let ((sign (and (typep x 'complex)
                           (let ((ix (imagpart x)))
