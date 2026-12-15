@@ -285,11 +285,12 @@
           ((immediate-p-macro key) (mixup-hash-code (strip-tag-to-fixnum key)))
           ((and hash (neq hash key)) hash)  ; eql stuff
           (t (typecase key
-                (simple-string (%string-hash 0 key (length key)))
+                (simple-string
+                 (mixup-hash-code (%string-hash 0 key (length key))))
                 (string
                  (let ((length (length key)))
                    (multiple-value-bind (data offset) (array-data-and-offset key)
-                     (%string-hash offset data length))))
+                     (mixup-hash-code (%string-hash offset data length)))))
                 (bit-vector (bit-vector-hash key))
                 (cons
                  (let ((hash 0))
