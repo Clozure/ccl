@@ -8948,6 +8948,11 @@
 
 (defun arm642-typechecked-form (seg vreg xfer typespec form)
   (with-arm64-local-vinsn-macros (seg vreg xfer)
+    (multiple-value-bind (val win)
+        (acode-constant-p form)
+      (when (and win (ignore-errors (typep val typespec)))
+        (return-from arm642-typechecked-form
+          (arm642-form seg vreg xfer form))))
     (let* ((op
             (cond ((eq typespec 'fixnum) (%nx1-operator require-fixnum))
                   ((eq typespec 'integer) (%nx1-operator require-integer))
@@ -8984,11 +8989,18 @@
                 (eq typespec '*))
           (arm642-form seg vreg xfer form)
           (let* ((ok (backend-get-next-label)))
-            (arm642-one-targeted-reg-form seg form ($ arm64::arg_y))
-            (arm642-store-immediate seg typespec ($ arm64::arg_z))
-            (arm642-store-immediate seg 'typep ($ arm64::fname))
-            (arm642-set-nargs seg 2)
-            (arm642-vpush-register seg ($ arm64::arg_y))
+            (if (and (symbolp typespec) (non-nil-symbolp (type-predicate typespec)))
+              (progn
+                (arm642-one-targeted-reg-form seg form ($ arm64::arg_z))
+                (arm642-store-immediate seg (type-predicate typespec) ($ arm64::fname))
+                (arm642-set-nargs seg 1)
+                (arm642-vpush-register seg ($ arm64::arg_z)))
+              (progn
+                (arm642-one-targeted-reg-form seg form ($ arm64::arg_y))
+                (arm642-store-immediate seg typespec ($ arm64::arg_z))
+                (arm642-store-immediate seg 'typep ($ arm64::fname))
+                (arm642-set-nargs seg 2)
+                (arm642-vpush-register seg ($ arm64::arg_y))))
             (! call-known-symbol ($ arm64::arg_z))
             (with-crf-target () crf
               (! compare-to-nil crf ($ arm64::arg_z))
