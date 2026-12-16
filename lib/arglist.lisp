@@ -83,20 +83,28 @@
      type)))
 
 (defun set-arglist (sym arglist)
-  (let ((real-sym (arglist-sym-and-def sym)))
+  (multiple-value-bind (real-sym def) (arglist-sym-and-def sym)
     (when (or real-sym (null sym))
       (if (eq arglist t)
         (remhash real-sym %lambda-lists%)
-        (setf (gethash real-sym %lambda-lists%) arglist)))))
+        (setf (gethash real-sym %lambda-lists%) (cons def arglist))))))
 
 (defsetf arglist set-arglist)
+
+(defun recorded-arglist (sym def)
+  (let ((entry (gethash sym %lambda-lists%)))
+    (if (and (consp entry)
+             ;; is the recorded arglist actually for the current def?
+             (eq (closure-function (car entry)) def))
+      (cdr entry)
+      *eof-value*)))
 
 (defun %arglist-internal (sym include-bindings 
                               &aux def type)
   (multiple-value-setq (sym def) (arglist-sym-and-def sym))
   (if (generic-function-p def)
     (values (generic-function-lambda-list def) :declaration)
-    (let ((ll (gethash sym %lambda-lists% *eof-value*))
+    (let ((ll (recorded-arglist sym def))
         (macrop (and (symbolp sym) (eq (macro-function sym) def))))
     (flet ((strip (f) (if (stringp f) f (strip-bindings f include-bindings))))
       (declare (dynamic-extent #'strip))

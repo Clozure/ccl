@@ -194,7 +194,7 @@
     (when (and doc *save-doc-strings*)
       (set-documentation name 'function doc))
     (when arglist
-      (record-arglist name arglist))
+      (record-arglist name arglist named-fn))
     (when *fasload-print* (format t "~&~S~%" name))
     name))
 
@@ -689,14 +689,19 @@ vector
 (defvar *lfun-names*)
 
 
+;;; Map name to (definition . arglist).  The arglist is only
+;;; valid for that particular definition, and ignored otherwise.
 (defvar %lambda-lists% (make-hash-table :test #'eq :weak t))
 (defparameter *save-arglist-info* t)
 
 
-(defun record-arglist (name args)
-  "Used by defmacro & defgeneric"
-  (when (or *save-arglist-info* *save-local-symbols*)
-    (setf (gethash name %lambda-lists%) args)))
+;;; Used by defmacro, and in arglist.lisp for special operators.  DEF
+;;; is what the arglist describes (e.g., a macro function); a special
+;;; operator has no definition, so DEF is nil in that case.
+(defun record-arglist (name args &optional def)
+  (if (or *save-arglist-info* *save-local-symbols*)
+    (setf (gethash name %lambda-lists%) (cons def args))
+    (remhash name %lambda-lists%)))
 
 
 ;;;Support the simple case of defsetf.

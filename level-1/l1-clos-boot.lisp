@@ -3890,7 +3890,6 @@ to replace that class with ~s" name old-class new-class)
       (dolist (method (%defgeneric-methods gf))
         (remove-method gf method))))
   (record-source-file function-name 'function)
-  (record-arglist function-name lambda-list)
   (apply #'ensure-generic-function 
          function-name
          :lambda-list lambda-list
