@@ -253,8 +253,8 @@
                                    ,',@ignorable
                                    ,,@body)
                                  ,@,dummies)
-                               ,new-access-form))))))
-                 ,@(if doc (list doc))
+                               ,new-access-form)))))
+                  ,@(if doc (list doc)))
                  ',access-fn))))))))
   
 (defmacro define-modify-macro (name lambda-list function &optional doc-string)
