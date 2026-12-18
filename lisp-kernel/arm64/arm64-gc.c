@@ -899,7 +899,7 @@ rmark(LispObj n)                                     /* ppc-gc.c:476-787 */
           ((hash_table_vector_header *) base)->cache_key = undefined;
           ((hash_table_vector_header *) base)->cache_value = lisp_nil;
           dws_mark_weak_htabv(this);
-          element_count = hash_table_vector_header_count;
+          element_count = hash_table_vector_header_count - 1;
         }
       }
 
