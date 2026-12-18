@@ -735,12 +735,36 @@ get_interrupt_tcr(Boolean create)
 {
   return get_tcr(create);
 }
-  
+
+#ifndef HAVE_TLS
+/* The GC sends the suspend signal with TCR_AREA_LOCK held. */
+static TCR *
+find_suspended_tcr()
+{
+  TCR *head = (TCR *)ptr_from_lispobj(lisp_global(INITIAL_TCR)), *tcr = head;
+  LispObj osid = current_thread_osid();
+
+  do {
+    if (TCR_AUX(tcr)->osid == osid) {
+      return tcr;
+    }
+    tcr = TCR_AUX(tcr)->next;
+  } while (tcr != head);
+  return NULL;
+}
+#endif
+
 void
 suspend_resume_handler(int signo, siginfo_t *info, ExceptionInformation *context)
 {
   TCR *tcr = get_interrupt_tcr(false);
-  
+
+#ifndef HAVE_TLS
+  if (tcr == NULL) {
+    /* An exiting thread is still in the list but has no TSD value. */
+    tcr = find_suspended_tcr();
+  }
+#endif
   if (tcr == NULL) {
     /* Got a suspend signal sent to the pthread. */
     extern natural initial_stack_size;
