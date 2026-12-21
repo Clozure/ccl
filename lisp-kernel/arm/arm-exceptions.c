@@ -639,21 +639,31 @@ restore_soft_stack_limit(unsigned stkreg)
   }
 }
 
-/* Maybe this'll work someday.  We may have to do something to
-   make the thread look like it's not handling an exception */
+/* Throw to the toplevel after a hard stack overflow.  Do not throw
+   from here: the signal handler holds the exception lock until it
+   returns.  So make the context resume at _SPreset, with the value
+   stack of the innermost catch, and let the handler return. */
+extern opcode reset_entry[] __asm__("_SPreset");
+
 void
 reset_lisp_process(ExceptionInformation *xp)
 {
-#if 0
   TCR *tcr = get_tcr(true);
-  catch_frame *last_catch = (catch_frame *) ptr_from_lispobj(untag(tcr->catch_top));
+  LispObj *catch = (LispObj *) ptr_from_lispobj(untag(tcr->catch_top));
+  /* mkcatch builds a lisp frame, then the dnode-aligned catch frame
+     below it. */
+  natural words = (header_element_count(catch[0]) + 2) & ~1;
+  lisp_frame *frame = (lisp_frame *) (catch + words);
+  LispObj v = frame->savevsp, db = ptr_to_lispobj(tcr->db_link);
 
-  tcr->save_allocptr = (void *) ptr_from_lispobj(xpGPR(xp, allocptr));
-
-  tcr->save_vsp = (LispObj *) ptr_from_lispobj(((lisp_frame *)ptr_from_lispobj(last_catch->csp))->savevsp);
-
-  start_lisp(tcr, 1);
-#endif
+  /* _SPreset pushes two words.  A binding made after the catch sits just
+     below its vsp, and the throw still has to undo it, so push below that
+     binding too. */
+  if (db && (db < v)) {
+    v = db;
+  }
+  xpGPR(xp, vsp) = v;
+  xpPC(xp) = reset_entry;
 }
 
 
