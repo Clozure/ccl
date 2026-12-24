@@ -353,7 +353,9 @@ commands but aren't")
                       (progn
                         (stream-clear-input input-stream)
                         (abort-break))
-                      (exit-interactive-process *current-process*)))
+                      ;; A foreign thread can break before it has a process.
+                      (let ((p *current-process*))
+                        (when p (exit-interactive-process p)))))
                   (let ((*nx-source-note-map* (and *save-interactive-source-locations* map)))
                     (setq eof-count 0)
                     (or (check-toplevel-command form)
