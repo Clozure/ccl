@@ -8795,32 +8795,36 @@
   (x862-unary-builtin seg vreg xfer '%negate form))
 
 (defx862 x862-%double-float-negate %double-float-negate (seg vreg xfer form)
-  (if (and vreg
-           (= (hard-regspec-class vreg) hard-reg-class-fpr)
-           (= (get-regspec-mode vreg) hard-reg-class-fpr-mode-double))
+  (if (null vreg)
+    (x862-form seg nil xfer form)
     (progn
-      (x862-one-targeted-reg-form seg form vreg)
-      (! double-float-negate vreg))
-    (with-fp-target () (r1 :double-float)
-      (setq r1 (x862-one-untargeted-reg-form seg form r1))
-      (! double-float-negate r1)
-      (ensuring-node-target (target vreg)
-        (x862-copy-register seg target r1))))
-  (^))
+      (if (and (= (hard-regspec-class vreg) hard-reg-class-fpr)
+               (= (get-regspec-mode vreg) hard-reg-class-fpr-mode-double))
+        (progn
+          (x862-one-targeted-reg-form seg form vreg)
+          (! double-float-negate vreg))
+        (with-fp-target () (r1 :double-float)
+          (setq r1 (x862-one-untargeted-reg-form seg form r1))
+          (! double-float-negate r1)
+          (ensuring-node-target (target vreg)
+            (x862-copy-register seg target r1))))
+      (^))))
 
 (defx862 x862-%single-float-negate %single-float-negate (seg vreg xfer form)
-  (if (and vreg
-           (= (hard-regspec-class vreg) hard-reg-class-fpr)
-           (= (get-regspec-mode vreg) hard-reg-class-fpr-mode-single))
+  (if (null vreg)
+    (x862-form seg nil xfer form)
     (progn
-      (x862-one-targeted-reg-form seg form vreg)
-      (! single-float-negate vreg))
-    (with-fp-target () (r1 :single-float)
-      (setq r1 (x862-one-untargeted-reg-form seg form r1))
-      (! single-float-negate r1)
-      (ensuring-node-target (target vreg)
-        (x862-copy-register seg target r1))))
-  (^))
+      (if (and (= (hard-regspec-class vreg) hard-reg-class-fpr)
+               (= (get-regspec-mode vreg) hard-reg-class-fpr-mode-single))
+        (progn
+          (x862-one-targeted-reg-form seg form vreg)
+          (! single-float-negate vreg))
+        (with-fp-target () (r1 :single-float)
+          (setq r1 (x862-one-untargeted-reg-form seg form r1))
+          (! single-float-negate r1)
+          (ensuring-node-target (target vreg)
+            (x862-copy-register seg target r1))))
+      (^))))
 
 ;;; Return T if form is declare to be something that couldn't be a fixnum.
 (defun x862-explicit-non-fixnum-type-p (form)
@@ -9551,95 +9555,52 @@
 (defx862-sf-op x862-%short-float*-2 %short-float*-2 single-float*-2)
 (defx862-sf-op x862-%short-float/-2 %short-float/-2 single-float/-2)
 
-(defx862 x862-%complex-double-float+-2  %complex-double-float+-2 (seg vreg xfer x y)
-  (let* ((*available-backend-fp-temps* *available-backend-fp-temps*)
-         (target (if (and vreg (eql (hard-regspec-class vreg) hard-reg-class-fpr)
-                          (eql (get-regspec-mode vreg) hard-reg-class-fpr-mode-complex-double-float))
-                   vreg
-                   (available-fp-temp  *available-backend-fp-temps* :complex-double-float))))
-    (with-fp-target () (r1 :complex-double-float)
-      (with-fp-target (r1) (r2 :complex-double-float)
-        (multiple-value-bind (r1 r2) (x862-two-untargeted-reg-forms seg x r1 y r2)
-          (! complex-double-float+-2 target r1 r2)
-          (unless (eq target vreg)
-            (ensuring-node-target (node vreg)
-              (x862-copy-register seg node target))))))
-    (^)))
+(eval-when (:compile-toplevel :execute)
+  ;; The optional preserve argument is a list of operands whose
+  ;; register must not be clobbered: that is to say, their registers
+  ;; are kept distinct from the result's register.  (The SSE instructions
+  ;; used are 2-operand, so one gets overwritten.)
+  (defmacro defx862-complex-op (fname opname vinsn mode-name
+                                &optional preserve)
+    `(defx862 ,fname ,opname (seg vreg xfer x y)
+       (if (null vreg)
+         (progn
+           (x862-form seg nil nil x)
+           (x862-form seg nil xfer y))
+         (let* ((*available-backend-fp-temps* *available-backend-fp-temps*)
+                (target (if (and (= (hard-regspec-class vreg)
+                                    hard-reg-class-fpr)
+                                 (= (get-regspec-mode vreg)
+                                    (fpr-mode-name-value ,mode-name)))
+                          vreg
+                          (available-fp-temp *available-backend-fp-temps*
+                                             ,mode-name))))
+           (with-fp-target (,@(if (memq 'x preserve) '(target)))
+               (r1 ,mode-name)
+             (with-fp-target (r1 ,@(if (memq 'y preserve) '(target)))
+                 (r2 ,mode-name)
+               (multiple-value-bind (r1 r2)
+                   (x862-two-untargeted-reg-forms seg x r1 y r2)
+                 (! ,vinsn target r1 r2)
+                 (unless (eq target vreg)
+                   (ensuring-node-target (node vreg)
+                     (x862-copy-register seg node target))))))
+           (^)))))
+  )
 
-(defx862 x862-%complex-double-float--2  %complex-double-float--2 (seg vreg xfer x y)
-  (let* ((*available-backend-fp-temps* *available-backend-fp-temps*)
-         (target (if (and vreg (eql (hard-regspec-class vreg) hard-reg-class-fpr)
-                          (eql (get-regspec-mode vreg) hard-reg-class-fpr-mode-complex-double-float))
-                   vreg
-                   (available-fp-temp  *available-backend-fp-temps* :complex-double-float))))
-    (with-fp-target () (r1 :complex-double-float)
-      (with-fp-target (r1 target) (r2 :complex-double-float)
-        (multiple-value-bind (r1 r2) (x862-two-untargeted-reg-forms seg x r1 y r2)
-          (! complex-double-float--2 target r1 r2)
-          (unless (eq target vreg)
-            (ensuring-node-target (node vreg)
-              (x862-copy-register seg node target))))))
-    (^)))
+(defx862-complex-op x862-%complex-double-float+-2 %complex-double-float+-2
+  complex-double-float+-2 :complex-double-float)
+(defx862-complex-op x862-%complex-double-float--2 %complex-double-float--2
+  complex-double-float--2 :complex-double-float (y))
+(defx862-complex-op x862-%complex-double-float*-2 %complex-double-float*-2
+  complex-double-float*-2 :complex-double-float (x y))
 
-(defx862 x862-%complex-double-float*-2  %complex-double-float*-2 (seg vreg xfer x y)
-  (let* ((*available-backend-fp-temps* *available-backend-fp-temps*)
-         (target (if (and vreg (eql (hard-regspec-class vreg) hard-reg-class-fpr)
-                          (eql (get-regspec-mode vreg) hard-reg-class-fpr-mode-complex-double-float))
-                   vreg
-                   (available-fp-temp  *available-backend-fp-temps* :complex-double-float))))
-    (with-fp-target (target) (r1 :complex-double-float)
-      (with-fp-target (r1 target) (r2 :complex-double-float)
-        (multiple-value-bind (r1 r2) (x862-two-untargeted-reg-forms seg x r1 y r2)
-          (! complex-double-float*-2 target r1 r2)
-          (unless (eq target vreg)
-            (ensuring-node-target (node vreg)
-              (x862-copy-register seg node target))))))
-    (^)))
-
-(defx862 x862-%complex-single-float+-2  %complex-single-float+-2 (seg vreg xfer x y)
-  (let* ((*available-backend-fp-temps* *available-backend-fp-temps*)
-         (target (if (and vreg (eql (hard-regspec-class vreg) hard-reg-class-fpr)
-                          (eql (get-regspec-mode vreg) hard-reg-class-fpr-mode-complex-single-float))
-                   vreg
-                   (available-fp-temp  *available-backend-fp-temps* :complex-single-float))))
-    (with-fp-target () (r1 :complex-single-float)
-      (with-fp-target (r1) (r2 :complex-single-float)
-        (multiple-value-bind (r1 r2) (x862-two-untargeted-reg-forms seg x r1 y r2)
-          (! complex-single-float+-2 target r1 r2)
-          (unless (eq target vreg)
-            (ensuring-node-target (node vreg)
-              (x862-copy-register seg node target))))))
-    (^)))
-
-(defx862 x862-%complex-single-float--2  %complex-single-float--2 (seg vreg xfer x y)
-  (let* ((*available-backend-fp-temps* *available-backend-fp-temps*)
-         (target (if (and vreg (eql (hard-regspec-class vreg) hard-reg-class-fpr)
-                          (eql (get-regspec-mode vreg) hard-reg-class-fpr-mode-complex-single-float))
-                   vreg
-                   (available-fp-temp  *available-backend-fp-temps* :complex-single-float))))
-    (with-fp-target () (r1 :complex-single-float)
-      (with-fp-target (r1) (r2 :complex-single-float)
-        (multiple-value-bind (r1 r2) (x862-two-untargeted-reg-forms seg x r1 y r2)
-          (! complex-single-float--2 target r1 r2)
-          (unless (eq target vreg)
-            (ensuring-node-target (node vreg)
-              (x862-copy-register seg node target))))))
-    (^)))
-
-(defx862 x862-%complex-single-float*-2  %complex-single-float*-2 (seg vreg xfer x y)
-  (let* ((*available-backend-fp-temps* *available-backend-fp-temps*)
-         (target (if (and vreg (eql (hard-regspec-class vreg) hard-reg-class-fpr)
-                          (eql (get-regspec-mode vreg) hard-reg-class-fpr-mode-complex-single-float))
-                   vreg
-                   (available-fp-temp  *available-backend-fp-temps* :complex-single-float))))
-    (with-fp-target (target) (r1 :complex-single-float)
-      (with-fp-target (r1 target) (r2 :complex-single-float)
-        (multiple-value-bind (r1 r2) (x862-two-untargeted-reg-forms seg x r1 y r2)
-          (! complex-single-float*-2 target r1 r2)
-          (unless (eq target vreg)
-            (ensuring-node-target (node vreg)
-              (x862-copy-register seg node target))))))
-    (^)))
+(defx862-complex-op x862-%complex-single-float+-2 %complex-single-float+-2
+  complex-single-float+-2 :complex-single-float)
+(defx862-complex-op x862-%complex-single-float--2 %complex-single-float--2
+  complex-single-float--2 :complex-single-float (y))
+(defx862-complex-op x862-%complex-single-float*-2 %complex-single-float*-2
+  complex-single-float*-2 :complex-single-float (x y))
                    
 
 (defun x862-get-float (seg vreg xfer ptr offset double-p fp-reg)
