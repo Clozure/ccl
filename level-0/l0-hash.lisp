@@ -1062,17 +1062,21 @@ before doing so.")
               (let* ((vector-index (funcall (nhash.find hash) hash key)))
                 (declare (fixnum vector-index))
                 (cond ((setq foundp (not (eql vector-index -1)))
-                       ;; Referencing both key and value here - and referencing
-                       ;; value first - is an attempt to compensate for the
-                       ;; possibility that the GC deletes a weak-on-key pair.
+                       ;; Reference the value first, then the key: if
+                       ;; the key is still there, the value is good.
+                       ;; (The GC might have deleted a weak pair.)
                        (setq value (%svref vector (%i+ vector-index 1)))
-                       (when (nhash.owner hash)
-                         (setf (nhash.vector.cache-key vector)
-                               (%svref vector vector-index)
-                               (nhash.vector.cache-value vector)
-                               value
-                               (nhash.vector.cache-idx vector)
-                               (vector-index->index (the fixnum vector-index))))
+                       (let* ((table-key (%svref vector vector-index)))
+                         (if (eq table-key deleted-hash-key-marker)
+                           (setq foundp nil)
+                           (when (nhash.owner hash)
+                             (setf (nhash.vector.cache-key vector)
+                                   table-key
+                                   (nhash.vector.cache-value vector)
+                                   value
+                                   (nhash.vector.cache-idx vector)
+                                   (vector-index->index
+                                    (the fixnum vector-index))))))
                        (return))
                       ((%needs-rehashing-p vector)
                        (%lock-gc-lock)
@@ -2140,13 +2144,15 @@ before doing so.")
               (unlock-hash-table hash readonly)
               out-idx)
          (declare (fixnum in-idx insize out-idx outsize))
-         (let* ((key (%svref in in-idx)))
+         ;; Reference value first, then key, as in gethash.
+         (let* ((value (%svref in (%i+ in-idx 1)))
+                (key (%svref in in-idx)))
            (unless (or (eq key free-hash-marker)
                        (eq key deleted-hash-key-marker))
              (when keys
                (setf (%svref keys out-idx) key))
              (when values
-               (setf (%svref values out-idx) (%svref in (%i+ in-idx 1))))
+               (setf (%svref values out-idx) value))
              (incf out-idx))))))))
 
 (defun enumerate-hash-keys (hash out)
