@@ -3207,15 +3207,18 @@ v idx-reg constidx val-reg (arm2-unboxed-reg-for-aset seg type-keyword val-reg s
           (setq vinsn
                 (if a-float
                   (case fpr-mode-name
-                    ((:double-float :omplex-single-float)
+                    ((:double-float :complex-single-float)
                      (if nested
                        (! nfp-store-double-float-nested areg offset)
                        (! nfp-store-double-float areg  offset)))
                     (:complex-double-float
-                     (incf offset 8)
-                     (if nested
-                       (! nfp-store-complex-double-float-nested areg offset)
-                       (! nfp-store-complex-double-float areg  offset)))
+                     ;; Store at OFFSET, then advance by an extra 8, since
+                     ;; the value takes 16 bytes.
+                     (prog1
+                       (if nested
+                         (! nfp-store-complex-double-float-nested areg offset)
+                         (! nfp-store-complex-double-float areg  offset))
+                       (incf offset 8)))
                     (:single-float
                      (if nested
                        (! nfp-store-single-float-nested areg offset)
@@ -3285,7 +3288,7 @@ v idx-reg constidx val-reg (arm2-unboxed-reg-for-aset seg type-keyword val-reg s
       (:double-float (! double-to-double dest src))
       (:complex-single-float (! complex-single-float-to-complex-single-float
                                 dest src))
-      (:complex-double-float (! complex-double-float-to-complex-dooble-float
+      (:complex-double-float (! complex-double-float-to-complex-double-float
                                 dest src)))))
 
 ;;; The compiler often generates superfluous pushes & pops.  Try to

@@ -3404,6 +3404,31 @@
   (ldr lr (:@ rcontext (:$ arm::tcr.nfp)))
   (fldd val (:@ lr (:$ (:apply + 8 offset)))))
 
+;;; A complex-single-float occupies a double-float register.
+(define-arm-vinsn (nfp-store-complex-single-float :nfp :set)
+    (()
+     ((val :complex-single-float)
+      (offset :u16const)))
+  (fstd val (:@ sp (:$ (:apply + 8 offset)))))
+
+(define-arm-vinsn (nfp-store-complex-single-float-nested :nfp :set)
+    (()
+     ((val :complex-single-float)
+      (offset :u16const)))
+  (ldr lr (:@ rcontext (:$ arm::tcr.nfp)))
+  (fstd val (:@ lr (:$ (:apply + 8 offset)))))
+
+(define-arm-vinsn (nfp-load-complex-single-float :nfp :ref)
+    (((val :complex-single-float))
+     ((offset :u16const)))
+  (fldd val (:@ sp (:$ (:apply + 8 offset)))))
+
+(define-arm-vinsn (nfp-load-complex-single-float-nested :nfp :ref)
+    (((val :complex-single-float))
+     ((offset :u16const)))
+  (ldr lr (:@ rcontext (:$ arm::tcr.nfp)))
+  (fldd val (:@ lr (:$ (:apply + 8 offset)))))
+
 (define-arm-vinsn (nfp-store-complex-double-float :nfp :set :uses-frame-pointer)
     (()
      ((val :complex-double-float)
