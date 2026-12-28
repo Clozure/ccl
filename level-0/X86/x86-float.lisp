@@ -298,8 +298,9 @@
   (single-value-return))
 
 
+;;; In the order of the MXCSR rounding control field.
 (defvar *rounding-mode-alist*
-  '((:nearest . 0) (:zero . 1) (:positive . 2) (:negative . 3)))
+  '((:nearest . 0) (:negative . 1) (:positive . 2) (:zero . 3)))
 
 (defun get-fpu-mode (&optional (mode nil mode-p))
   (let* ((flags (%get-mxcsr-control)))
